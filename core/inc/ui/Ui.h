@@ -63,4 +63,5 @@
 #include "ui/UpdateFromLibraryDialog.h"
 #include "ui/UpdateNotice.h"
 #include "ui/WindowCommands.h"
+#include "ui/WindowFeedback.h"
 #include "ui/WireTool.h"

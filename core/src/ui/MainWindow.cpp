@@ -36,6 +36,7 @@
 #include "ui/Translations.h"
 #include "ui/UpdateNotice.h"
 #include "ui/WindowCommands.h"
+#include "ui/WindowFeedback.h"
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
 #include "model/Keys.h"
@@ -62,11 +63,6 @@
 
 namespace CircuitSimulator
 {
-	namespace
-	{
-		constexpr int kMessageTimeout = 15000;	// ms a message stays in the status bar
-	}
-
 	MainWindow::MainWindow(QWidget* parent)
 		: QMainWindow(parent)
 	{
@@ -88,7 +84,7 @@ namespace CircuitSimulator
 		centreLayout->setSpacing(0);
 		m_findBar = new FindBar(*m_session, centre);
 		m_findBar->setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
-		connect(m_findBar, &FindBar::lockRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });
+		connect(m_findBar, &FindBar::lockRefused, this, [this](const Diagnostic& diagnostic) { m_feedback->showLockRefusal(diagnostic); });
 		connect(m_findBar, &FindBar::closed, this, [this]() { currentView()->setFocus(Qt::OtherFocusReason); });
 		centreLayout->addWidget(m_findBar);
 		// Sheet tabs (T-065, T-126): plain document tabs in groups, no dock widgets.
@@ -106,22 +102,24 @@ namespace CircuitSimulator
 			m_pageNavigator->updateShownPage();	// T-157
 			m_pageNavigator->schedulePageNumbers();	// T-166
 		});
-		connect(m_centreViews.get(), &CentreViews::lockRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });	// T-085
+		connect(m_centreViews.get(), &CentreViews::lockRefused, this, [this](const Diagnostic& diagnostic) { m_feedback->showLockRefusal(diagnostic); });	// T-085
 		m_centreViews->setCurrentView(m_centreViews->addView({}, 0, nullptr));	// follows the session until a project opens
 
 		m_docks = std::make_unique<PanelDocks>(*this, *m_session);	// the library, properties and messages docks
+		m_feedback = std::make_unique<WindowFeedback>(*this, *m_session, m_docks->messages(), [this]() { m_docks->showMessages(); });	// failures, Check (T-226)
 		m_docks->messages().setView(currentView());
 		m_docks->messages().setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
 		m_commands = std::make_unique<WindowCommands>(*this, *m_session);	// the window's own commands and actions (T-226)
 		addWindowCommands();
 		m_hub = new ActionHub(*m_session, this);
+		m_feedback->setActionHub(m_hub);
 		m_centreViews->setActionHub(m_hub);
 		m_pageNavigator->setActionHub(m_hub);
 		m_docks->propertiesPanel().setActionHub(m_hub);	// action keys clashing with command shortcuts
 		// The command palette (T-207) floats over the centre area.
 		m_palette = new CommandPalette(*m_hub, centre);
 		m_palette->setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
-		connect(m_palette, &CommandPalette::lockRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });
+		connect(m_palette, &CommandPalette::lockRefused, this, [this](const Diagnostic& diagnostic) { m_feedback->showLockRefusal(diagnostic); });
 		connect(m_palette, &CommandPalette::closed, this, [this]() {
 			if (!m_destroying)
 				currentView()->setFocus(Qt::OtherFocusReason);
@@ -129,7 +127,8 @@ namespace CircuitSimulator
 		new MouseNavigation(*this, *m_hub);	// mouse buttons of view.back, view.forward, ... (T-094)
 		m_files = new FileWorkflow(*this, *m_session, *m_hub);
 		connect(m_files, &FileWorkflow::projectReplaced, this, [this]() { m_centreViews->refit(); });	// fits the new sheets
-		connect(m_files, &FileWorkflow::failed, this, &MainWindow::showFailure);
+		connect(m_files, &FileWorkflow::failed, this,
+				[this](const QString& what, const QString& command, const CommandResult& result) { m_feedback->showFailure(what, command, result); });
 		m_tools = std::make_unique<SheetToolSet>(*m_session, *m_hub);
 		m_centreViews->setToolChooser([this]() -> SheetTool* { return &m_tools->modeTool(m_session->context().simulating()); });
 		m_symbolEditors = new SymbolEditors(*this, *m_hub);	// T-118
@@ -137,17 +136,10 @@ namespace CircuitSimulator
 		m_files->setEditorPrompt([this]() { return m_symbolEditors->confirmCloseAll(); });	// T-144
 		m_docks->addHubPanels(*m_hub);	// the component browser, Pages, Scope, Scripts, Tests and Phasors
 		// Library files that fail to load (T-097): library.unreadable warnings in the Messages panel.
-		const auto reportUnreadable = [this](const std::vector<Diagnostic>& diagnostics) {
-			if (diagnostics.empty())
-				return;
-			CommandResult result;
-			result.ok = false;
-			result.diagnostics = diagnostics;
-			m_docks->messages().addFailure(QString(), result);
-		};
 		ComponentBrowser* library = m_docks->componentBrowser();
-		reportUnreadable(library->unreadable());	// the load while the browser was made
-		connect(library, &ComponentBrowser::librariesUnreadable, this, reportUnreadable);
+		m_feedback->reportUnreadable(library->unreadable());	// the load while the browser was made
+		connect(library, &ComponentBrowser::librariesUnreadable, this,
+				[this](const std::vector<Diagnostic>& diagnostics) { m_feedback->reportUnreadable(diagnostics); });
 		m_pageNavigator->setPagesPanel(m_docks->pagesPanel());	// its opener; its rebuilds followed queued
 		// The Scope panel shows when a signal is added (scope.add, T-173).
 		connect(m_docks->scopePanel(), &ScopePanel::signalAdded, this, [this]() { m_docks->showPanel(QStringLiteral("scope")); });
@@ -193,14 +185,9 @@ namespace CircuitSimulator
 			updateBlockTab();
 			m_pageNavigator->schedulePageNumbers();	// T-166: also while the Pages panel is hidden (it rebuilds only when asked then)
 		});
-		connect(m_hub, &ActionHub::commandFailed, this, [this](const QString& id, const CommandResult& result) {
-			QAction* failed = m_hub->action(id);
-			showFailure(tr("%1 failed").arg(failed ? failed->text() : id), id, result);
-			if (id == QLatin1String("sim.start"))
-				m_docks->showMessages();	// compile errors keep the project in edit mode (D1)
-		});
+		connect(m_hub, &ActionHub::commandFailed, this, [this](const QString& id, const CommandResult& result) { m_feedback->commandFailed(id, result); });
 		updateMode();
-		statusBar()->showMessage(tr("Open a project, or an example through File > Open Example."), kMessageTimeout);
+		statusBar()->showMessage(tr("Open a project, or an example through File > Open Example."), WindowFeedback::kMessageTimeout);
 
 		// Keyboard-only operation: Tab leaves the panels' item views (F6 and Tab move between panes).
 		m_docks->leaveItemViewsOnTab();
@@ -237,6 +224,7 @@ namespace CircuitSimulator
 		delete m_hub;
 		m_hub = nullptr;
 		m_centreViews->setActionHub(nullptr);
+		m_feedback->setActionHub(nullptr);
 	}
 
 	void MainWindow::addWindowCommands()
@@ -281,7 +269,7 @@ namespace CircuitSimulator
 		m_tools->installActions([this]() { return currentView(); });	// move mode (T-137, T-138), the tool conditions
 		m_centreViews->installActions(*m_hub);	// view.openInNewTab: one block instance selected (T-145)
 		m_commands->installEditActions(
-			*m_hub, [this]() { return m_mainRibbon && m_mainRibbon->blockTabVisible(); }, [this]() { check(); });	// the selection, blocks, pause, step, snapshots
+			*m_hub, [this]() { return m_mainRibbon && m_mainRibbon->blockTabVisible(); }, [this]() { m_feedback->check(); });	// the selection, blocks, pause, step, snapshots
 		m_simulation = new SimulationControls(*m_hub, this);	// speed (sim.start, sim.speed), Save Recording
 		m_docks->installActions(*m_hub);	// view.panel.*
 		m_commands->installViewActions(*m_hub);	// the overlay switches; print and export, before the shortcuts
@@ -379,21 +367,6 @@ namespace CircuitSimulator
 		return m_files->restore(*dialog.chosen());
 	}
 
-	void MainWindow::check()
-	{
-		const CommandResult result = m_hub->run(QStringLiteral("erc.run"), { { QStringLiteral("scope"), QStringLiteral("project") } });
-		if (!result.ok)
-			return;
-		m_docks->messages().setCheckResults(result.diagnostics, m_session->context().project.root);	// the whole project, from its root (T-108)
-		if (result.diagnostics.empty())
-			statusBar()->showMessage(tr("Check: no problems found."), kMessageTimeout);
-		else
-		{
-			statusBar()->showMessage(tr("Check: %n problem(s).", nullptr, int(result.diagnostics.size())), kMessageTimeout);
-			m_docks->showMessages();
-		}
-	}
-
 	void MainWindow::updateMode()
 	{
 		const CommandContext& context = m_session->context();
@@ -403,23 +376,6 @@ namespace CircuitSimulator
 		m_files->exampleAction()->setEnabled(m_session->isEnabled(QStringLiteral("file.open")));
 		m_mainRibbon->setSimulating(simulating);	// Home and Insert hidden, Simulation current
 		updateBlockTab();
-	}
-
-	void MainWindow::showFailure(const QString& what, const QString& command, const CommandResult& result)
-	{
-		m_docks->messages().addFailure(command, result);
-		const QString first = result.diagnostics.empty() ? QString() : MessagesPanel::messageText(result.diagnostics.front());
-		statusBar()->showMessage(first.isEmpty() ? what : what + QStringLiteral(": ") + first, kMessageTimeout);
-	}
-
-	void MainWindow::showLockRefusal(const Diagnostic& diagnostic)
-	{
-		CommandResult result;
-		result.ok = false;
-		result.diagnostics.push_back(diagnostic);
-		const QString id = QStringLiteral("view.open");
-		QAction* open = m_hub ? m_hub->action(id) : nullptr;
-		showFailure(tr("%1 failed").arg(open ? open->text() : id), id, result);
 	}
 
 	void MainWindow::setActivePage(QWidget* page)
@@ -502,7 +458,7 @@ namespace CircuitSimulator
 			m_centreViews->setCurrentView(view);
 			m_docks->showProperties();
 		});
-		connect(view, &SheetView::openRefused, this, [this](const Diagnostic& diagnostic) { showLockRefusal(diagnostic); });	// T-085
+		connect(view, &SheetView::openRefused, this, [this](const Diagnostic& diagnostic) { m_feedback->showLockRefusal(diagnostic); });	// T-085
 		connect(view, &SheetView::hoveredBlockChanged, this, [this, view]() {	// view.down follows the mouse (I-013)
 			if (view == currentView() && m_hub)
 				m_hub->refresh();

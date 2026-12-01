@@ -1275,21 +1275,6 @@
 <context>
     <name>CircuitSimulator::MainWindow</name>
     <message>
-        <source>%1 failed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Check: no problems found.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>Check: %n problem(s).</source>
-        <translation>
-            <numerusform>Check: %n problem.</numerusform>
-            <numerusform>Check: %n problems.</numerusform>
-        </translation>
-    </message>
-    <message>
         <source>Open a project, or an example through File &gt; Open Example.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5530,6 +5515,24 @@
     <message>
         <source>New Block</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::WindowFeedback</name>
+    <message>
+        <source>%1 failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check: no problems found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Check: %n problem(s).</source>
+        <translation>
+            <numerusform>Check: %n problem.</numerusform>
+            <numerusform>Check: %n problems.</numerusform>
+        </translation>
     </message>
 </context>
 <context>

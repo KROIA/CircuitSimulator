@@ -61,6 +61,7 @@ namespace CircuitSimulator
 	class SymbolEditors;
 	class UpdateNotice;
 	class WindowCommands;
+	class WindowFeedback;
 
 	// Object names (GUI tests, 06 section 7): "mainWindow"; the ribbon toolbar "ribbon" with the tabs
 	// "ribbon.tab.<file|home|insert|view|simulation>" and one button per command "ribbon.<command id>"
@@ -291,11 +292,7 @@ namespace CircuitSimulator
 		void followActivePage(QWidget* page);
 		void setUpActions();
 		void setUpThemes();
-		void check();
 		void updateMode();
-		void showFailure(const QString& what, const QString& command, const CommandResult& result);
-		// A refused move into a locked block (T-085): status bar and Messages panel, as a failed view.open.
-		void showLockRefusal(const Diagnostic& diagnostic);
 		void placeDropped(const QString& definition, const QPoint& grid);
 		// Keyboard-only operation: the panes in their order (FocusNavigator).
 		std::vector<QWidget*> panes() const;
@@ -306,6 +303,7 @@ namespace CircuitSimulator
 		std::unique_ptr<CentreViews> m_centreViews;	// the sheet views and editor tabs of the centre (T-226)
 		std::unique_ptr<PageNavigator> m_pageNavigator;	// the document's pages, the report view (T-226)
 		std::unique_ptr<PanelDocks> m_docks;	// the panels, their layout and title bars (T-226)
+		std::unique_ptr<WindowFeedback> m_feedback;	// failures and Check in the status bar and the Messages panel (T-226)
 		std::unique_ptr<SheetToolSet> m_tools;	// the sheet tools and the part actions (T-226)
 		std::unique_ptr<MainRibbon> m_mainRibbon;	// the ribbon toolbar, its tabs and the tab colours (T-226)
 		std::unique_ptr<WindowCommands> m_commands;	// the window's own commands and actions (T-226)
