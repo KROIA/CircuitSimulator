@@ -62,4 +62,5 @@
 #include "ui/Translations.h"
 #include "ui/UpdateFromLibraryDialog.h"
 #include "ui/UpdateNotice.h"
+#include "ui/WindowCommands.h"
 #include "ui/WireTool.h"

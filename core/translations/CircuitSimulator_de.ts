@@ -1279,18 +1279,6 @@
         <translation>%1 fehlgeschlagen</translation>
     </message>
     <message>
-        <source>Create Block from Selection</source>
-        <translation>Block aus Auswahl erstellen</translation>
-    </message>
-    <message>
-        <source>New Block</source>
-        <translation>Neuer Block</translation>
-    </message>
-    <message>
-        <source>Goes back to the state at %1 s</source>
-        <translation>Zurück zum Zustand bei %1 s</translation>
-    </message>
-    <message>
         <source>Check: no problems found.</source>
         <translation>Prüfung: keine Probleme gefunden.</translation>
     </message>
@@ -5527,6 +5515,21 @@
     <message>
         <source>The installer %1 could not be started.</source>
         <translation>Das Setup %1 konnte nicht gestartet werden.</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::WindowCommands</name>
+    <message>
+        <source>Goes back to the state at %1 s</source>
+        <translation>Zurück zum Zustand bei %1 s</translation>
+    </message>
+    <message>
+        <source>Create Block from Selection</source>
+        <translation>Block aus Auswahl erstellen</translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation>Neuer Block</translation>
     </message>
 </context>
 <context>

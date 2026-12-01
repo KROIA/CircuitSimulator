@@ -60,6 +60,7 @@ namespace CircuitSimulator
 	class StatusBar;
 	class SymbolEditors;
 	class UpdateNotice;
+	class WindowCommands;
 
 	// Object names (GUI tests, 06 section 7): "mainWindow"; the ribbon toolbar "ribbon" with the tabs
 	// "ribbon.tab.<file|home|insert|view|simulation>" and one button per command "ribbon.<command id>"
@@ -179,6 +180,8 @@ namespace CircuitSimulator
 		ProjectSession& session() { return *m_session; }
 		// The current sheet view: the focused one, else the one focused last.
 		SheetView& sheetView() { return *m_centreViews->currentView(); }
+		// The same, null while the views are being made.
+		SheetView* currentView() const;
 		// All sheet views, oldest first.
 		const std::vector<SheetView*>& sheetViews() const { return m_centreViews->views(); }
 		// The centre: the tab groups holding the sheet views and the editors (T-126).
@@ -281,11 +284,7 @@ namespace CircuitSimulator
 
 	private:
 		void addWindowCommands();
-		// Blocks (T-077): the name dialog's handlers, the Block tab's visibility, the editor tabs.
-		void setUpBlockActions();
 		void updateBlockTab();
-		// The current sheet view (null while the views are being made).
-		SheetView* currentView() const;
 		// The window follows the centre (CentreViews): a new view's connections, the current view, the active page.
 		void connectView(SheetView* view);
 		void followCurrentView(SheetView* view);
@@ -309,6 +308,7 @@ namespace CircuitSimulator
 		std::unique_ptr<PanelDocks> m_docks;	// the panels, their layout and title bars (T-226)
 		std::unique_ptr<SheetToolSet> m_tools;	// the sheet tools and the part actions (T-226)
 		std::unique_ptr<MainRibbon> m_mainRibbon;	// the ribbon toolbar, its tabs and the tab colours (T-226)
+		std::unique_ptr<WindowCommands> m_commands;	// the window's own commands and actions (T-226)
 		bool m_destroying = false;	// set first in the destructor
 		FindBar* m_findBar = nullptr;
 		CommandPalette* m_palette = nullptr;

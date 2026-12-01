@@ -1279,18 +1279,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Create Block from Selection</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>New Block</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Goes back to the state at %1 s</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Check: no problems found.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -5526,6 +5514,21 @@
     </message>
     <message>
         <source>The installer %1 could not be started.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::WindowCommands</name>
+    <message>
+        <source>Goes back to the state at %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Block from Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Block</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

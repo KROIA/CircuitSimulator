@@ -1,15 +1,11 @@
 // @file MainWindow.cpp
 // @brief MainWindow: window commands, panels, sheet tabs, ribbon on the action hub, session wiring, mode status and title.
 #include "ui/MainWindow.h"
-#include "ui/AboutDialog.h"
 #include "ui/AppearanceEditor.h"
 #include "ui/AppTheme.h"
 #include "ui/AppSettingsStore.h"
-#include "ui/BlockNameDialog.h"
-#include "ui/BlockParametersDialog.h"
 #include "ui/CentreArea.h"
 #include "ui/CentreViews.h"
-#include "ui/Clipboard.h"
 #include "ui/CommandPalette.h"
 #include "ui/FileWorkflow.h"
 #include "ui/FindBar.h"
@@ -21,7 +17,6 @@
 #include "ui/ProjectNavigator.h"
 #include "ui/MessagesPanel.h"
 #include "ui/MouseNavigation.h"
-#include "ui/OutputTools.h"
 #include "ui/PageNavigator.h"
 #include "ui/PagesPanel.h"
 #include "ui/PanelDocks.h"
@@ -31,7 +26,6 @@
 #include "ui/PropertiesPanel.h"
 #include "ui/RecoveryDialog.h"
 #include "ui/RenumberDialog.h"
-#include "ui/SettingsDialogs.h"
 #include "ui/SheetFormatBox.h"
 #include "ui/SheetToolSet.h"
 #include "ui/SheetView.h"
@@ -41,6 +35,7 @@
 #include "ui/TestsPanel.h"
 #include "ui/Translations.h"
 #include "ui/UpdateNotice.h"
+#include "ui/WindowCommands.h"
 #include "file/ProjectFile.h"
 #include "model/Binding.h"
 #include "model/Keys.h"
@@ -50,11 +45,9 @@
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
-#include <QCursor>
 #include <QDockWidget>
 #include <QHBoxLayout>
 #include <QLabel>
-#include <QMenu>
 #include <QPainter>
 #include <QStackedWidget>
 #include <QStatusBar>
@@ -72,18 +65,6 @@ namespace CircuitSimulator
 	namespace
 	{
 		constexpr int kMessageTimeout = 15000;	// ms a message stays in the status bar
-		using Type = ArgumentInfo::Type;
-
-		QString iconPath(const char* id)
-		{
-			return QStringLiteral(":/icons/commands/") + QString::fromLatin1(id) + QStringLiteral(".svg");
-		}
-
-		CommandResult success()
-		{
-			return CommandResult();
-		}
-
 	}
 
 	MainWindow::MainWindow(QWidget* parent)
@@ -131,6 +112,7 @@ namespace CircuitSimulator
 		m_docks = std::make_unique<PanelDocks>(*this, *m_session);	// the library, properties and messages docks
 		m_docks->messages().setView(currentView());
 		m_docks->messages().setLocator([this](const QUuid& block, Id sheet, const InstancePath& path) { return showLocation(block, sheet, path); });
+		m_commands = std::make_unique<WindowCommands>(*this, *m_session);	// the window's own commands and actions (T-226)
 		addWindowCommands();
 		m_hub = new ActionHub(*m_session, this);
 		m_centreViews->setActionHub(m_hub);
@@ -260,82 +242,13 @@ namespace CircuitSimulator
 	void MainWindow::addWindowCommands()
 	{
 		CommandRegistry& registry = m_session->registry();
-		const unsigned anyMode = CommandFlag::EditMode | CommandFlag::SimulationMode;
-
-		registry.add({ QStringLiteral("view.fit"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Fits the sheet into the view.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Fit")),
-					   QKeySequence(Qt::Key_F), iconPath("view.fit") },
-					 {}, [this](CommandContext&, const QVariantMap&) {
-						 currentView()->fit();
-						 return success();
-					 });
-		registry.add({ QStringLiteral("view.zoomIn"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zooms in around the centre of the view.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zoom In")),
-					   QKeySequence(QKeySequence::ZoomIn), iconPath("view.zoomIn") },
-					 {}, [this](CommandContext&, const QVariantMap&) {
-						 SheetView* view = currentView();
-						 view->setZoom(view->zoom() * SheetView::kWheelFactor, QPointF(view->width(), view->height()) / 2);
-						 return success();
-					 });
-		registry.add({ QStringLiteral("view.zoomOut"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zooms out around the centre of the view.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Zoom Out")),
-					   QKeySequence(QKeySequence::ZoomOut), iconPath("view.zoomOut") },
-					 {}, [this](CommandContext&, const QVariantMap&) {
-						 SheetView* view = currentView();
-						 view->setZoom(view->zoom() / SheetView::kWheelFactor, QPointF(view->width(), view->height()) / 2);
-						 return success();
-					 });
-		registry.add({ QStringLiteral("view.find"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the find bar: tags, notations, definition and sheet names in all blocks.")), {},
-					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Find")), QKeySequence(Qt::CTRL | Qt::Key_F), iconPath("view.find") },
-					 {}, [this](CommandContext&, const QVariantMap&) {
-						 m_findBar->open();
-						 return success();
-					 });
-		// Command palette (T-207).
-		registry.add({ QStringLiteral("view.commandPalette"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the command palette: runs a command by its name; @ jumps to a device tag, + places a library part.")), {},
-					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Command Palette")), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P), iconPath("view.commandPalette") },
-					 {}, [this](CommandContext&, const QVariantMap&) {
-						 m_palette->open();
-						 return success();
-					 });
+		m_commands->addCommands();	// view.fit, the zoom, find, the palette, the nudges, the dialogs (T-226)
 		CentreViews::addCommands(registry, [this]() { return m_centreViews.get(); });	// view.split, view.splitDown, view.closeTab, view.openInNewTab
 		PageNavigator::addCommands(registry, [this]() { return m_pageNavigator.get(); });	// T-157: view.previousPage, view.nextPage, view.firstPage, view.lastPage
-		// The overlay switches of the sheet view (view.toggleFlow with key C, view.toggleLegend).
-		addSheetViewCommands(registry, [this]() { return currentView(); });
 		SymbolEditors::addCommands(registry, [this]() { return m_symbolEditors; });	// T-118
 
-		// Keyboard-only operation (T-056): the focus from pane to pane; the selection by one grid step.
+		// Keyboard-only operation (T-056): the focus from pane to pane.
 		FocusNavigator::addCommands(registry, [this]() { return m_focus.get(); });
-		const struct
-		{
-			const char* id;
-			const char* description;
-			const char* title;
-			Qt::Key key;
-			int dx;
-			int dy;
-		} nudges[] = {
-			{ "edit.nudgeLeft", QT_TRANSLATE_NOOP("Commands", "Moves the selection one grid step to the left."), QT_TRANSLATE_NOOP("Commands", "Move Left"),
-			  Qt::Key_Left, -1, 0 },
-			{ "edit.nudgeRight", QT_TRANSLATE_NOOP("Commands", "Moves the selection one grid step to the right."), QT_TRANSLATE_NOOP("Commands", "Move Right"),
-			  Qt::Key_Right, 1, 0 },
-			{ "edit.nudgeUp", QT_TRANSLATE_NOOP("Commands", "Moves the selection one grid step up."), QT_TRANSLATE_NOOP("Commands", "Move Up"), Qt::Key_Up, 0, -1 },
-			{ "edit.nudgeDown", QT_TRANSLATE_NOOP("Commands", "Moves the selection one grid step down."), QT_TRANSLATE_NOOP("Commands", "Move Down"), Qt::Key_Down,
-			  0, 1 },
-		};
-		for (const auto& nudge : nudges)
-		{
-			const int dx = nudge.dx;
-			const int dy = nudge.dy;
-			// English source texts, marked for translation above (QT_TRANSLATE_NOOP "Commands").
-			registry.add({ QString::fromLatin1(nudge.id), QString::fromLatin1(nudge.description), {}, CommandFlag::EditMode, QString::fromLatin1(nudge.title),
-						   QKeySequence(Qt::CTRL | nudge.key), iconPath("edit.move") },
-						 [](const CommandContext& context) { return !context.selection.empty(); },
-						 [this, dx, dy](CommandContext& context, const QVariantMap&) {
-							 QVariantList elements;
-							 for (Id id : context.selection)
-								 elements.append(qulonglong(id));
-							 return m_session->registry().run(QStringLiteral("edit.move"), context, { { "elements", elements }, { "dx", dx }, { "dy", dy } });
-						 });
-		}
 
 		// English source texts; the action hub translates titles and descriptions (context "Commands").
 		struct Panel
@@ -354,123 +267,6 @@ namespace CircuitSimulator
 			m_docks->addPanelCommand(name, title, description);
 
 		SheetToolSet::addCommands(registry, [this]() { return m_tools.get(); }, [this]() { return currentView(); });	// tool.*, insert.part, T-113
-
-		registry.add({ QStringLiteral("dialog.settings"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the application settings: general, appearance, language and shortcuts.")), {},
-					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Settings")), {}, iconPath("dialog.settings") },
-					 {}, [this](CommandContext&, const QVariantMap&) {
-						 m_docks->scriptsPanel()->installMethods();	// I-058: installed on first use
-						 SettingsDialog dialog(this, &m_docks->scriptsPanel()->engine());	// T-206: the Scripts page
-						 dialog.setUpdates(m_updates);	// T-223: Check now
-						 dialog.exec();
-						 return success();
-					 });
-		registry.add({ QStringLiteral("dialog.projectSettings"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the project settings; OK runs project.setSettings (one undo step).")), {},
-					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Project Settings")), {}, iconPath("dialog.projectSettings") },
-					 [](const CommandContext& context) { return !context.project.root.isNull(); },
-					 [this](CommandContext& context, const QVariantMap&) {
-						 ProjectSettingsDialog dialog(context.project, this);
-						 if (dialog.exec() != QDialog::Accepted || dialog.changes().isEmpty())
-							 return success();
-						 m_hub->run(QStringLiteral("project.setSettings"), dialog.changes());	// its own undo step; a failure is reported there
-						 return success();
-					 });
-
-		registry.add({ QStringLiteral("view.searchParts"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows the component browser and focuses its filter field.")), {}, CommandFlag::EditMode,
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Search Parts")), QKeySequence(Qt::Key_Slash), iconPath("view.searchParts") },
-					 {}, [this](CommandContext&, const QVariantMap&) {
-						 m_docks->componentBrowser()->focusSearch();
-						 return success();
-					 });
-
-		BlockParametersDialog::addCommand(*m_session, this);	// T-078
-		ProjectPropertiesDialog::addCommand(*m_session, this);	// T-114
-		// Blocks (T-077): the appearance editor as a centre tab.
-		registry.add({ QStringLiteral("dialog.blockAppearance"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Opens the appearance editor of a block (default: the current one) as a tab: pins, size, title, description and image.")),
-					   { { QStringLiteral("definition"), Type::Text, false, QStringLiteral("block definition id or English name; default: the current block") } },
-					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Appearance")), {}, iconPath("dialog.blockAppearance") },
-					 [](const CommandContext& context) { return !context.project.root.isNull(); },
-					 [this](CommandContext& context, const QVariantMap& args) {
-						 const QString text = args.value(QStringLiteral("definition")).toString();
-						 const Definition* definition = args.contains(QStringLiteral("definition")) ? context.project.definition(QUuid::fromString(text))
-																									: context.project.definition(context.block);
-						 if (!definition)
-							 for (const auto& entry : context.project.definitions())
-								 if (localized(entry.second.name, QStringLiteral("en")) == text)
-									 definition = &entry.second;
-						 const QString shown = definition ? definition->id().toString(QUuid::WithoutBraces) : text;
-						 CommandResult refused;
-						 refused.ok = false;
-						 if (!definition)
-							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.unknownDefinition"), { shown }, {}, Diagnostic::Source::Command });
-						 else if (definition->kind() != Definition::Kind::Block)
-							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.notBlock"), { shown }, {}, Diagnostic::Source::Command });
-						 else if (definition->id() == context.project.root)
-							 refused.diagnostics.push_back({ Diagnostic::Severity::Error, QStringLiteral("edit.rootDefinition"), { shown }, {}, Diagnostic::Source::Command });
-						 if (!refused.diagnostics.empty())
-							 return refused;
-						 openAppearanceEditor(definition->id());
-						 return success();
-					 });
-
-		registry.add({ QStringLiteral("help.about"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Shows the version and the licences.")), {}, anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "About")), {},
-					   iconPath("help.about") },
-					 {}, [this](CommandContext&, const QVariantMap&) {
-						 AboutDialog about(this);
-						 about.exec();
-						 return success();
-					 });
-	}
-
-	void MainWindow::setUpBlockActions()
-	{
-		// "Block <n>": the lowest n no definition has as its English name (as block.fromSelection names a block).
-		const auto freeBlockName = [this]() {
-			const auto& all = m_session->context().project.definitions();
-			for (int number = 1;; ++number)
-			{
-				const QString name = QStringLiteral("Block %1").arg(number);
-				if (std::none_of(all.begin(), all.end(), [&name](const auto& entry) { return localized(entry.second.name, QStringLiteral("en")) == name; }))
-					return name;
-			}
-		};
-		// The name first; Esc or Cancel changes nothing.
-		m_hub->setHandler(QStringLiteral("block.fromSelection"), [this, freeBlockName](bool) {
-			const QString name = BlockNameDialog::ask(this, tr("Create Block from Selection"), freeBlockName());
-			if (!name.isEmpty())
-				m_hub->run(QStringLiteral("block.fromSelection"), { { "name", name } });
-		});
-		// A new block opens in the current view (it has no instance yet).
-		m_hub->setHandler(QStringLiteral("block.new"), [this, freeBlockName](bool) {
-			const QString name = BlockNameDialog::ask(this, tr("New Block"), freeBlockName());
-			if (name.isEmpty())
-				return;
-			const CommandResult result = m_hub->run(QStringLiteral("block.new"), { { "name", name } });
-			const Definition* block = result.ok ? m_session->context().project.definition(QUuid::fromString(result.data.toString())) : nullptr;
-			if (block && !block->sheets().empty())
-				showLocation(block->id(), block->sheets().front().id());
-		});
-		// A new sheet shows at once.
-		m_hub->setHandler(QStringLiteral("sheet.add"), [this](bool) {
-			const CommandResult result = m_hub->run(QStringLiteral("sheet.add"));
-			if (!result.ok)
-				return;
-			const CommandContext& context = m_session->context();
-			showLocation(context.block, Id(result.data.toULongLong()), context.instancePath);
-		});
-		m_hub->setEnabledCondition(QStringLiteral("dialog.blockAppearance"), [this]() { return m_mainRibbon && m_mainRibbon->blockTabVisible(); });
-		// Lock (T-085): one toggle button for the shown block; checked while it is locked, unchecking runs block.unlock.
-		m_hub->setEnabledCondition(QStringLiteral("block.lock"), [this]() { return m_mainRibbon && m_mainRibbon->blockTabVisible(); });
-		m_hub->setCheckedState(QStringLiteral("block.lock"), [this]() {
-			const SheetView* view = currentView();
-			const Definition* block = view ? m_session->context().project.definition(view->block()) : nullptr;
-			return block && block->locked;
-		});
-		m_hub->setHandler(QStringLiteral("block.lock"), [this](bool locked) {
-			const SheetView* view = currentView();
-			const QString block = (view ? view->block() : m_session->context().block).toString(QUuid::WithoutBraces);	// not the selected instance's (T-096)
-			m_hub->run(locked ? QStringLiteral("block.lock") : QStringLiteral("block.unlock"), { { QStringLiteral("definition"), block } });
-		});
 	}
 
 	void MainWindow::updateBlockTab()
@@ -481,61 +277,14 @@ namespace CircuitSimulator
 
 	void MainWindow::setUpActions()
 	{
-		const auto projectOpen = [this]() { return !m_session->context().project.root.isNull(); };
-		const auto hasSelection = [this]() { return !m_session->context().selection.empty(); };
-		const auto runner = [this]() { return m_session->context().runner.get(); };
-		setUpClipboard(*m_hub);	// edit.copyImage, and copy, cut and paste on the system clipboard
+		m_commands->installClipboard(*m_hub);	// edit.copyImage, and copy, cut and paste on the system clipboard
 		m_tools->installActions([this]() { return currentView(); });	// move mode (T-137, T-138), the tool conditions
-
-		for (const char* id : { "edit.rotate", "edit.mirror", "edit.delete" })
-			m_hub->setEnabledCondition(QString::fromLatin1(id), hasSelection);
-		m_hub->setEnabledCondition(QStringLiteral("sim.start"), projectOpen);
 		m_centreViews->installActions(*m_hub);	// view.openInNewTab: one block instance selected (T-145)
-		m_hub->setEnabledCondition(QStringLiteral("erc.run"), projectOpen);
-		setUpBlockActions();
-		m_hub->setHandler(QStringLiteral("erc.run"), [this](bool) { check(); });
-		// Pause is a toggle; only a threaded run can run on (sim.notThreaded).
-		m_hub->setEnabledCondition(QStringLiteral("sim.pause"), [runner]() { return runner() && runner()->threaded(); });
-		m_hub->setCheckedState(QStringLiteral("sim.pause"), [runner]() { return runner() && runner()->threaded() && !runner()->running(); });
-		m_hub->setHandler(QStringLiteral("sim.pause"), [this](bool paused) { m_hub->run(QStringLiteral("sim.pause"), { { "paused", paused } }); });
-		m_hub->setEnabledCondition(QStringLiteral("sim.step"), [runner]() { return runner() && !runner()->running(); });
-		// Snapshots (T-183): taken and restored while paused; Restore opens the list of the run's snapshots, oldest first.
-		m_hub->setEnabledCondition(QStringLiteral("sim.snapshot"), [runner]() { return runner() && !runner()->running(); });
-		m_hub->setEnabledCondition(QStringLiteral("sim.restore"), [runner]() { return runner() && !runner()->running(); });
-		QMenu* snapshotMenu = new QMenu(this);
-		snapshotMenu->setObjectName(QStringLiteral("menu.sim.restore"));
-		if (QAction* restore = m_hub->action(QStringLiteral("sim.restore")))
-			restore->setMenu(snapshotMenu);
-		m_hub->setHandler(QStringLiteral("sim.restore"), [snapshotMenu](bool) { snapshotMenu->popup(QCursor::pos()); });
-		connect(m_session, &ProjectSession::commandFinished, snapshotMenu, [this, snapshotMenu, runner]() {
-			// Removed with deleteLater: the rebuild runs inside the slot of one of these actions.
-			for (QAction* old : snapshotMenu->actions())
-			{
-				snapshotMenu->removeAction(old);
-				old->deleteLater();
-			}
-			const std::vector<SimulationRunner::SnapshotInfo> list = runner() ? runner()->snapshots() : std::vector<SimulationRunner::SnapshotInfo>();
-			for (std::size_t k = 0; k < list.size(); ++k)
-			{
-				QAction* entry = new QAction(list[k].name, snapshotMenu);
-				entry->setObjectName(QStringLiteral("sim.restore.%1").arg(k));
-				entry->setToolTip(tr("Goes back to the state at %1 s").arg(list[k].time, 0, 'f', 3));
-				connect(entry, &QAction::triggered, this, [this, name = list[k].name]() { m_hub->run(QStringLiteral("sim.restore"), { { "name", name } }); });
-				snapshotMenu->addAction(entry);
-			}
-		});
+		m_commands->installEditActions(
+			*m_hub, [this]() { return m_mainRibbon && m_mainRibbon->blockTabVisible(); }, [this]() { check(); });	// the selection, blocks, pause, step, snapshots
 		m_simulation = new SimulationControls(*m_hub, this);	// speed (sim.start, sim.speed), Save Recording
 		m_docks->installActions(*m_hub);	// view.panel.*
-		// The overlay switches are checkable and follow the view.
-		m_hub->setCheckedState(QStringLiteral("view.toggleFlow"), [this]() { return currentView()->flowVisible(); });
-		m_hub->setCheckedState(QStringLiteral("view.toggleLegend"), [this]() { return currentView()->legendEnabled(); });
-		for (const QString id : { QStringLiteral("view.toggleFlow"), QStringLiteral("view.toggleLegend") })
-			m_hub->setHandler(id, [this, id](bool on) { m_hub->run(id, { { "on", on } }); });
-
-		// Output (T-120): file.print (Ctrl+P), dialog.export and dialog.exportReports; registered before the shortcuts.
-		new PrintTools(*m_hub, this);
-		ExportDialog::install(*m_hub, this);
-		ReportExportDialog::install(*m_hub, this);
+		m_commands->installViewActions(*m_hub);	// the overlay switches; print and export, before the shortcuts
 
 		// Shortcuts work while the ribbon tab of a button is hidden or another one is current.
 		addActions(m_hub->actions());
