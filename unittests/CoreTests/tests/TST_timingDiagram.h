@@ -58,6 +58,16 @@ namespace TimingDiagramTestHelpers
 		return points;
 	}
 
+	// The texts of an SVG joined in order (QSvgGenerator splits a text where the font falls back, e.g. at "Δ").
+	inline QString svgText(const QByteArray& svg)
+	{
+		QString text;
+		const QRegularExpression item(QStringLiteral(">([^<]*)</text>"));
+		for (QRegularExpressionMatchIterator it = item.globalMatch(QString::fromUtf8(svg)); it.hasNext();)
+			text += it.next().captured(1);
+		return text;
+	}
+
 	// Whether a polyline point lies in `lane` (vertically) within 1 px of x.
 	inline bool hasPointAt(const std::vector<QPointF>& points, const QRectF& lane, double x)
 	{
@@ -78,6 +88,8 @@ public:
 		ADD_TEST(TST_timingDiagram::themes);
 		ADD_TEST(TST_timingDiagram::pngExport);
 		ADD_TEST(TST_timingDiagram::cliExport);
+		ADD_TEST(TST_timingDiagram::zoomMath);
+		ADD_TEST(TST_timingDiagram::deltaMarker);
 	}
 
 private:
@@ -257,6 +269,73 @@ private:
 		TEST_ASSERT(written.open(QIODevice::ReadOnly));
 		const QByteArray svg = written.readAll();
 		TEST_ASSERT(svg.contains("<svg") && svg.contains("M1.mode") && svg.contains("delta"));
+	}
+
+	// T-229: zoomTime keeps the anchor time at its place, the width within kMinWindow .. the recorded end and the start
+	// within 0 .. end - width; a window of 0 (all) zooms from the whole recording.
+	TEST_FUNCTION(zoomMath)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		const auto same = [](double a, double b) { return std::abs(a - b) < 1e-9; };
+
+		TraceRenderer::Zoom zoom = TraceRenderer::zoomTime(0.0, 10.0, 5.0, 0.5, 20.0);
+		TEST_ASSERT(same(zoom.width, 5.0) && same(zoom.from, 2.5));
+		zoom = TraceRenderer::zoomTime(0.0, 10.0, 8.0, 0.5, 20.0);	// 8 s stays at 80 % of the width
+		TEST_ASSERT(same(zoom.width, 5.0) && same(zoom.from, 4.0));
+		zoom = TraceRenderer::zoomTime(4.0, 5.0, 8.0, 2.0, 20.0);	// and back
+		TEST_ASSERT(same(zoom.width, 10.0) && same(zoom.from, 0.0));
+		zoom = TraceRenderer::zoomTime(1.0, 0.02, 1.01, 0.1, 20.0);	// not below 10 ms
+		TEST_ASSERT(same(zoom.width, TraceRenderer::kMinWindow) && same(zoom.from, 1.005));
+		zoom = TraceRenderer::zoomTime(2.0, 10.0, 5.0, 10.0, 12.0);	// not beyond the recorded end
+		TEST_ASSERT(same(zoom.width, 12.0) && same(zoom.from, 0.0));
+		zoom = TraceRenderer::zoomTime(0.0, 0.0, 6.0, 0.5, 12.0);	// "All": from the whole recording
+		TEST_ASSERT(same(zoom.width, 6.0) && same(zoom.from, 3.0));
+		zoom = TraceRenderer::zoomTime(10.0, 2.0, 11.5, 4.0, 12.0);	// the start stays within 0 .. end - width
+		TEST_ASSERT(same(zoom.width, 8.0) && same(zoom.from, 4.0));
+		zoom = TraceRenderer::zoomTime(0.0, 1.0, 0.5, 0.5, 0.0);	// nothing recorded: the narrowest window
+		TEST_ASSERT(same(zoom.width, TraceRenderer::kMinWindow) && same(zoom.from, 0.0));
+	}
+
+	// T-229: the duration and frequency texts pick s / ms / µs and Hz / kHz / MHz with 4 significant digits; deltaText
+	// leaves the frequency out for Δt = 0; the SVG of two set cursors carries the Δt arrow's text, of equal cursors
+	// without 1/Δt, of one cursor none.
+	TEST_FUNCTION(deltaMarker)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		const QLocale locale;
+
+		TEST_COMPARE(TraceRenderer::durationText(3.0), QString("3 s"));
+		TEST_COMPARE(TraceRenderer::durationText(-3.0), locale.toString(-3.0) + QStringLiteral(" s"));
+		TEST_COMPARE(TraceRenderer::durationText(0.0255), locale.toString(25.5) + QStringLiteral(" ms"));
+		TEST_COMPARE(TraceRenderer::durationText(0.00002), QString("20 µs"));
+		TEST_COMPARE(TraceRenderer::durationText(1234.4), QString("1234 s"));	// no group separator
+		TEST_COMPARE(TraceRenderer::durationText(0.0), QString("0 s"));
+		TEST_COMPARE(TraceRenderer::frequencyText(50.0), QString("50 Hz"));
+		TEST_COMPARE(TraceRenderer::frequencyText(2500.0), locale.toString(2.5) + QStringLiteral(" kHz"));
+		TEST_COMPARE(TraceRenderer::frequencyText(4e6), QString("4 MHz"));
+		TEST_COMPARE(TraceRenderer::deltaText(0.02), QString("Δt = 20 ms   1/Δt = 50 Hz"));
+		TEST_COMPARE(TraceRenderer::deltaText(-0.5), QStringLiteral("Δt = ") + locale.toString(-500.0) + QStringLiteral(" ms   1/Δt = 2 Hz"));
+		TEST_COMPARE(TraceRenderer::deltaText(0.0), QString("Δt = 0 s"));
+
+		const std::vector<TimingLane> lanes = { TimingLane{ QStringLiteral("A"), {}, {}, {} } };
+		const TraceRenderer renderer(lanes, Theme::Kind::Print);
+		const QSize size(800, renderer.preferredHeight());
+		TimingView view;
+		view.from = 0.0;
+		view.to = 4.0;
+		view.cursors = { 1.0, 1.25 };
+		const QString both = TimingDiagramTestHelpers::svgText(renderer.svg(size, view, QStringLiteral("t")));
+		TEST_ASSERT_M(both.contains(QStringLiteral("Δt = 250 ms   1/Δt = 4 Hz")), both.toStdString());
+		view.cursors = { 1.0, 1.0 };
+		const QString equal = TimingDiagramTestHelpers::svgText(renderer.svg(size, view, QStringLiteral("t")));
+		TEST_ASSERT_M(equal.contains(QStringLiteral("Δt = 0 s")) && !equal.contains(QStringLiteral("Hz")), equal.toStdString());
+		view.cursors = { 1.0, std::nan("") };
+		TEST_ASSERT(!TimingDiagramTestHelpers::svgText(renderer.svg(size, view, QStringLiteral("t"))).contains(QStringLiteral("Δt")));
+		// A cursor right of the shown time: the arrow ends at the plot's edge, the text is still there.
+		view.cursors = { 3.0, 6.0 };
+		TEST_ASSERT(TimingDiagramTestHelpers::svgText(renderer.svg(size, view, QStringLiteral("t"))).contains(QStringLiteral("Δt = 3 s   1/Δt = ")));
 	}
 };
 

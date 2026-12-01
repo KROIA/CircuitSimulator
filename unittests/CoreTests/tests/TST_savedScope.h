@@ -2,7 +2,7 @@
 // @brief The saved Scope of a project (T-174, 04 "scope"): the optional v2 key { traces: [...], window } reads and
 // writes byte-identically (fixtures/scope/scope.csim, with every trace kind, a path, unknown keys kept); a measurement
 // lane (kind "measure", I-043) writes and reads back and needs instance and name; a lane on a logic pin (I-059) is a
-// "potential" trace that file.save writes and file.open restores; a project
+// "potential" trace that file.save writes and file.open restores; a lane's alias (T-229) writes and reads back; a project
 // without it writes no key and an empty Scope writes none; bad traces and windows are refused with file.invalid.
 #pragma once
 
@@ -56,6 +56,7 @@ public:
 		ADD_TEST(TST_savedScope::invalidRefused);
 		ADD_TEST(TST_savedScope::measureRoundTrip);
 		ADD_TEST(TST_savedScope::logicPinRoundTrip);
+		ADD_TEST(TST_savedScope::aliasRoundTrip);
 	}
 
 private:
@@ -249,6 +250,43 @@ private:
 			TEST_ASSERT_M(points.ok && !points.data.toList().isEmpty(), notations[int(k)].toStdString());
 		}
 		TEST_ASSERT(reopened.run(QStringLiteral("sim.stop")).ok);
+	}
+
+	// T-229 (D-071): a lane's alias writes as the trace's "alias" (only when set), reads back equal and is part of the
+	// lane's equality, not of its signal (sameSignal); without aliases the golden file keeps its bytes. An alias that is
+	// no text is refused with file.invalid.
+	TEST_FUNCTION(aliasRoundTrip)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace SavedScopeTestHelpers;
+
+		const QByteArray golden = contentOf(goldenPath());
+		Project project;
+		Diagnostic error;
+		TEST_ASSERT(readProject(golden, project, error));
+		TEST_ASSERT(!golden.contains("\"alias\""));
+		TEST_ASSERT(project.scope.traces.size() == 4);
+		if (project.scope.traces.size() != 4)
+			return;
+		Project named = project;
+		named.scope.traces[0].alias = QStringLiteral("Netzschütz \"Q1\", main");
+		named.scope.traces[3].alias = QStringLiteral("I motor");
+		TEST_ASSERT(!(named.scope == project.scope));
+		TEST_ASSERT(named.scope.traces[0].sameSignal(project.scope.traces[0]) && !named.scope.traces[0].sameSignal(project.scope.traces[1]));
+		const QByteArray written = writeProject(named);
+		TEST_COMPARE(int(written.count("\"alias\"")), 2);
+		Project reread;
+		TEST_ASSERT_M(readProject(written, reread, error), (error.code + QLatin1Char(' ') + error.arguments.join(' ')).toStdString());
+		TEST_ASSERT(reread.scope == named.scope);
+		TEST_COMPARE(reread.scope.traces[0].alias, QString("Netzschütz \"Q1\", main"));
+		TEST_ASSERT(reread.scope.traces[1].alias.isEmpty());
+		TEST_ASSERT(writeProject(reread) == written);
+		// Cleared again: the file's bytes as before.
+		reread.scope.traces[0].alias.clear();
+		reread.scope.traces[3].alias.clear();
+		TEST_ASSERT(DocSliceTestHelpers::withoutWriter(writeProject(reread)) == DocSliceTestHelpers::withoutWriter(golden));
+		TEST_ASSERT(refusal(withScope(golden, "{ \"traces\": [ { \"instance\": 12, \"name\": \"output\", \"alias\": 5 } ] }")).startsWith(QLatin1String("file.invalid")));
 	}
 };
 

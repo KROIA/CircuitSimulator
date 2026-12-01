@@ -34,8 +34,12 @@ namespace CircuitSimulator
 		std::optional<Swap<ProjectProperties>> properties;	// set when they changed
 		std::optional<Swap<ProjectSettings>> settings;		// set when they changed
 		std::optional<Swap<std::vector<BusType>>> busTypes;	// set when they changed
+		// A saved Scope lane's alias (scope.alias, T-229): undo and redo put the alias of `before` / `after` on the saved
+		// lane of the same signal (ScopeTrace::sameSignal); nothing when the lane is gone. The lanes themselves are no
+		// undo step (I-041).
+		std::optional<Swap<ScopeTrace>> scopeAlias;
 
-		bool empty() const { return added.empty() && removed.empty() && !properties && !settings && !busTypes; }
+		bool empty() const { return added.empty() && removed.empty() && !properties && !settings && !busTypes && !scopeAlias; }
 	};
 
 	struct CommitResult

@@ -69,6 +69,8 @@
 // A trace without the ids its kind needs, or a negative window, is file.invalid; an unknown kind file.unsupported.
 // The kind `measure` (I-043: a measured quantity, instance and name like a signal) came after T-174 without a version
 // step: no released version reads `scope` (0.4.0 keeps it as an unknown top-level key).
+// A trace's `alias` (T-229, D-071: additive, no version step; only when not empty) is the lane's name in the Scope panel
+// and its exports; a reader before it keeps it as an unknown key of the trace.
 // Contact lists (T-221, additive in version 2): an instance's `contacts` ["no", "nc", ...] (1 to kMaxContacts entries)
 // lists the contacts of a pushbutton, switch or position switch in its one symbol; written only when the instance has a
 // list of its own (the edit commands drop a list equal to the part's own contacts), so files without it keep their
@@ -579,6 +581,7 @@ namespace CircuitSimulator
 					if (item["pin"].present())
 						trace.pin = item["pin"].id();
 					trace.name = readOptionalString(item["name"]);
+					trace.alias = readOptionalString(item["alias"]);
 					const bool command = trace.kind == ScopeTrace::Kind::Command;
 					const bool pin = trace.kind == ScopeTrace::Kind::Potential || trace.kind == ScopeTrace::Kind::Current;
 					if (command ? trace.device == 0 : trace.instance == 0)
@@ -2277,6 +2280,8 @@ namespace CircuitSimulator
 				item["pin"] = qint64(trace.pin);
 			if (!trace.name.isEmpty())
 				item["name"] = trace.name;
+			if (!trace.alias.isEmpty())
+				item["alias"] = trace.alias;
 			traces.append(withExtras(item, trace.extra));
 		}
 		if (!traces.isEmpty())

@@ -3771,6 +3771,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Show All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows the whole recorded time (Ctrl+0). Ctrl+wheel over the diagram zooms the time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Signal</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3815,11 +3823,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1: %2</source>
+        <source>Custom (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Δt = %1</source>
+        <source>%1: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5394,6 +5402,17 @@
     </message>
     <message>
         <source>Test scripts (*.test.js *.js);;All files (*)</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::TraceRenderer</name>
+    <message>
+        <source>Δt = %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1/Δt = %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -7258,6 +7277,14 @@
     </message>
     <message>
         <source>Clear Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the name a Scope lane shows instead of its notation, also in the exports; an empty alias shows the notation again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename Scope Lane</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

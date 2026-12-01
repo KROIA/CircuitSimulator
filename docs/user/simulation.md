@@ -34,7 +34,13 @@ The **Actions** section of the Properties panel says, per action, what operates 
 
 ## Scope and timing diagram
 
-Every signal of the parts is recorded from the start of a run. The **Scope** panel shows chosen signals as lanes over time (right-click a part → **Add to Scope**), with a time window, Follow, and two cursors for measuring Δt. **Export Scope** writes the diagram as SVG/PNG or the values as CSV; the lanes are saved with the project, measured quantities too; changing them marks the project as changed. From the command line, `CircuitSimCli --signals ... --export-timing file.svg --trace file.csv` does the same for a whole stimulus run.
+Every signal of the parts is recorded from the start of a run. The **Scope** panel shows chosen signals as lanes over time (right-click a part → **Add to Scope**), with a time window, Follow, and two cursors for measuring Δt. **Export Scope** writes the diagram as SVG/PNG or the values as CSV; the lanes are saved with the project, measured quantities too; changing them marks the project as changed.
+
+- **Zoom:** Ctrl+mouse wheel over the diagram zooms the time axis around the time under the mouse (down to 10 ms, out to the whole recording) and turns Follow off; the mouse wheel alone scrolls. The window list then shows **Custom (…)** with the zoomed width. **Show All** (Ctrl+0, also in the diagram's right-click menu) shows the whole recording again.
+- **Δt and frequency:** with both cursors set (click, Shift+click) the diagram draws a dimension arrow between them with **Δt** and **1/Δt** in Hz or kHz; the readout above shows the same, and the SVG/PNG export contains the arrow.
+- **Alias:** select a lane in the list and press F2 (or double-click its name) to give it a name of your own, e.g. "Main contactor". The diagram, the CSV header and the SVG/PNG use it; the tooltip still shows the signal. An empty name brings the signal name back. The alias is saved with the project, and setting it can be undone (Ctrl+Z).
+
+From the command line, `CircuitSimCli --signals ... --export-timing file.svg --trace file.csv` does the same for a whole stimulus run.
 
 Docs site: *Tutorials → Scope and timing diagram*; *Reference → Command line*; *Reference → Commands*.
 

@@ -15,13 +15,18 @@
 #include "ui/ScopePanel.h"
 #include <QAction>
 #include <QApplication>
+#include <QComboBox>
 #include <QDockWidget>
 #include <QFile>
+#include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QRegularExpression>
 #include <QTemporaryDir>
 #include <QTreeWidget>
+#include <QWheelEvent>
 
 namespace ScopeUiTestHelpers
 {
@@ -58,6 +63,37 @@ namespace ScopeUiTestHelpers
 		QMouseEvent release(QEvent::MouseButtonRelease, position, widget.mapToGlobal(position), Qt::LeftButton, Qt::NoButton, modifiers);
 		QApplication::sendEvent(&widget, &release);
 	}
+
+	// Wheel notches with Ctrl at a point of the diagram (T-229: zooms).
+	inline void ctrlWheel(QWidget& widget, const QPointF& position, int notches)
+	{
+		QWheelEvent event(position, widget.mapToGlobal(position), QPoint(), QPoint(0, notches * 120), Qt::NoButton, Qt::ControlModifier, Qt::NoScrollPhase,
+						  false);
+		QApplication::sendEvent(&widget, &event);
+	}
+
+	inline void key(QWidget& widget, int code)
+	{
+		QKeyEvent press(QEvent::KeyPress, code, Qt::NoModifier);
+		QApplication::sendEvent(&widget, &press);
+		QKeyEvent release(QEvent::KeyRelease, code, Qt::NoModifier);
+		QApplication::sendEvent(&widget, &release);
+	}
+
+	// The texts of an SVG joined in order (QSvgGenerator splits a text where the font falls back, e.g. at "Δ").
+	inline QString svgText(const QByteArray& svg)
+	{
+		QString text;
+		const QRegularExpression item(QStringLiteral(">([^<]*)</text>"));
+		for (QRegularExpressionMatchIterator it = item.globalMatch(QString::fromUtf8(svg)); it.hasNext();)
+			text += it.next().captured(1);
+		return text;
+	}
+
+	inline QString firstCode(const CommandResult& result)
+	{
+		return result.diagnostics.empty() ? QString() : result.diagnostics.front().code;
+	}
 }
 
 class TST_scopeUi : public UnitTest::Test
@@ -68,6 +104,7 @@ public:
 		: Test("TST_scopeUi")
 	{
 		ADD_TEST(TST_scopeUi::cursorsReadTimerDelay);
+		ADD_TEST(TST_scopeUi::zoomAndAlias);
 	}
 
 private:
@@ -190,6 +227,9 @@ private:
 		QLabel* readout = UnitTest::Gui::find<QLabel>("scope.readout");
 		TEST_ASSERT_M(readout && readout->text().contains(QStringLiteral("3")) && readout->text().contains(QStringLiteral("Δt")),
 					  readout ? readout->text().toStdString() : std::string());
+		// T-229: the readout has the frequency of Δt, as the diagram's arrow.
+		TEST_ASSERT_M(readout && readout->text().contains(TraceRenderer::deltaText(*delta)) && readout->text().contains(QStringLiteral("1/Δt = 0")),
+					  readout ? readout->text().toStdString() : std::string());
 		QTreeWidget* lanes = UnitTest::Gui::find<QTreeWidget>("scope.lanes");
 		TEST_ASSERT(lanes && lanes->topLevelItemCount() == 2);
 		if (lanes && lanes->topLevelItemCount() == 2)
@@ -208,6 +248,7 @@ private:
 		TEST_ASSERT(written.open(QIODevice::ReadOnly));
 		const QByteArray content = written.readAll();
 		TEST_ASSERT(content.contains("<svg") && content.contains("Q1.output") && content.contains("K1.output"));
+		TEST_ASSERT_M(svgText(content).contains(TraceRenderer::deltaText(*delta)), svgText(content).toStdString());	// the Δt arrow (T-229)
 		written.close();
 		const QString csv = dir.filePath(QStringLiteral("scope.csv"));
 		TEST_ASSERT(session.run(QStringLiteral("scope.export"), { { "file", csv } }).ok && QFile::exists(csv));
@@ -220,6 +261,150 @@ private:
 		TEST_ASSERT(scope.signalNames().isEmpty() && !scope.cursor(0) && !scope.cursor(1));
 		TEST_ASSERT(!window.actionHub().action(QStringLiteral("scope.export"))->isEnabled());
 		session.run(QStringLiteral("sim.stop"));
+		QApplication::processEvents();
+	}
+
+	// T-229: Ctrl+wheel over the diagram zooms around the time under the mouse (Follow off, the Custom entry, 10 ms ..
+	// the recorded end), Show All goes back to All. scope.alias names a lane (table, diagram, CSV and SVG; the notation
+	// as tooltip), is one undo step, and F2 in the lane table edits it; the alias saves with the project.
+	TEST_FUNCTION(zoomAndAlias)
+	{
+		TEST_START;
+		using namespace ScopeUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		ProjectSession& session = window.session();
+		session.setThreaded(false);
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(window.openProject(QStringLiteral(":/examples/stardelta-doc.csim")));
+		ScopePanel& scope = window.scopePanel();
+		QDockWidget* dock = UnitTest::Gui::find<QDockWidget>("dock.scope");
+		TEST_ASSERT(dock != nullptr);
+		if (!dock)
+			return;
+		dock->show();
+		const QStringList names = scope.signalNames();
+		TEST_ASSERT(names.size() >= 2);
+		if (names.size() < 2)
+			return;
+		TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("sim.advance"), { { "to", 4.0 } }).ok);
+		QApplication::processEvents();
+		const double end = session.context().runner->frame()->time;
+		scope.setTimeWindow(0.0);
+		scope.refresh();
+		QComboBox* box = UnitTest::Gui::find<QComboBox>("scope.window");
+		TEST_ASSERT(box != nullptr && box->count() == 5);
+		TEST_ASSERT(scope.renderer() != nullptr);
+		if (!box || !scope.renderer())
+			return;
+
+		// One notch up at 1 s: the window is narrower by kZoomStep, 1 s stays under the mouse.
+		const double y = scope.layout().plot.center().y();
+		ctrlWheel(scope.diagram(), QPointF(scope.layout().xOf(1.0), y), 1);
+		TEST_ASSERT(!scope.follow());
+		TEST_ASSERT_M(std::abs(scope.timeWindow() - end / ScopePanel::kZoomStep) < 1e-9, std::to_string(scope.timeWindow()));
+		TEST_ASSERT_M(std::abs(scope.view().from - (1.0 - 1.0 / ScopePanel::kZoomStep)) < 1e-6, std::to_string(scope.view().from));
+		TEST_COMPARE(box->count(), 6);
+		TEST_COMPARE(box->currentIndex(), 5);
+		TEST_COMPARE(box->currentData().toDouble(), scope.timeWindow());
+		TEST_ASSERT(box->currentText().contains(TraceRenderer::durationText(scope.timeWindow())));
+		// Many notches: not below 10 ms, and back out not beyond the recorded end.
+		for (int k = 0; k < 40; ++k)
+		{
+			scope.refresh();
+			ctrlWheel(scope.diagram(), QPointF(scope.layout().xOf(2.0), y), 1);
+		}
+		TEST_ASSERT_M(std::abs(scope.timeWindow() - TraceRenderer::kMinWindow) < 1e-12, std::to_string(scope.timeWindow()));
+		const TimingView narrow = scope.view();
+		TEST_ASSERT_M(narrow.from <= 2.0 + 1e-6 && narrow.to >= 2.0 - 1e-6, std::to_string(narrow.from));
+		for (int k = 0; k < 60; ++k)
+		{
+			scope.refresh();
+			ctrlWheel(scope.diagram(), QPointF(scope.layout().xOf(2.0), y), -1);
+		}
+		TEST_ASSERT_M(std::abs(scope.timeWindow() - end) < 1e-9, std::to_string(scope.timeWindow()));
+		// A preset removes the Custom entry; Show All (Ctrl+0) gives All.
+		scope.setTimeWindow(5.0);
+		TEST_ASSERT(box->count() == 5 && box->currentIndex() == 1);
+		scope.zoomAt(2.0, 0.5);
+		TEST_COMPARE(box->count(), 6);
+		QAction* showAll = scope.findChild<QAction*>(QStringLiteral("scope.showAll"));
+		TEST_ASSERT(showAll != nullptr && showAll->shortcut() == QKeySequence(Qt::CTRL | Qt::Key_0));
+		TEST_ASSERT(UnitTest::Gui::find<QWidget>("scope.showAllButton") != nullptr);
+		if (showAll)
+			showAll->trigger();
+		TEST_COMPARE(scope.timeWindow(), 0.0);
+		TEST_ASSERT(box->count() == 5 && box->currentIndex() == 4);
+
+		// The alias of the first lane: the table, the tooltip, the diagram and the saved lane; one undo step.
+		const int steps = session.undoStack().count();
+		TEST_ASSERT(session.run(QStringLiteral("scope.alias"), { { "signal", names[0] }, { "alias", "Main contactor" } }).ok);
+		TEST_COMPARE(scope.aliases()[0], QString("Main contactor"));
+		TEST_COMPARE(scope.signalNames(), names);
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		TEST_COMPARE(session.context().project.scope.traces[0].alias, QString("Main contactor"));
+		QTreeWidget* lanes = UnitTest::Gui::find<QTreeWidget>("scope.lanes");
+		TEST_ASSERT(lanes != nullptr && lanes->topLevelItemCount() == names.size());
+		if (!lanes || lanes->topLevelItemCount() != names.size())
+			return;
+		TEST_COMPARE(lanes->topLevelItem(0)->text(0), QString("Main contactor"));
+		TEST_COMPARE(lanes->topLevelItem(0)->toolTip(0), names[0]);
+		scope.refresh();
+		TEST_COMPARE(scope.renderer()->lanes()[0].name, QString("Main contactor"));
+		TEST_COMPARE(scope.renderer()->lanes()[1].name, names[1]);
+		QTemporaryDir dir;
+		TEST_ASSERT(dir.isValid());
+		const QString csv = dir.filePath(QStringLiteral("alias.csv"));
+		const QString svg = dir.filePath(QStringLiteral("alias.svg"));
+		TEST_ASSERT(session.run(QStringLiteral("scope.export"), { { "file", csv } }).ok && session.run(QStringLiteral("scope.export"), { { "file", svg } }).ok);
+		{
+			QFile csvFile(csv);
+			TEST_ASSERT(csvFile.open(QIODevice::ReadOnly));
+			const QByteArray header = csvFile.readLine();
+			TEST_ASSERT_M(header.startsWith("time,Main contactor," + names[1].toUtf8()), header.toStdString());
+			QFile svgFile(svg);
+			TEST_ASSERT(svgFile.open(QIODevice::ReadOnly) && svgFile.readAll().contains("Main contactor"));
+		}
+		TEST_COMPARE(firstCode(session.run(QStringLiteral("scope.alias"), { { "signal", "X9.output" }, { "alias", "x" } })), QString("command.badArgument"));
+
+		// F2 in the lane table edits the name; Enter sets it as the alias of the second lane.
+		lanes->setCurrentItem(lanes->topLevelItem(1));
+		key(*lanes, Qt::Key_F2);
+		QLineEdit* editor = qobject_cast<QLineEdit*>(lanes->indexWidget(lanes->model()->index(1, 0)));
+		TEST_ASSERT(editor != nullptr);
+		if (editor)
+		{
+			TEST_COMPARE(editor->text(), names[1]);
+			editor->setText(QStringLiteral("Star"));
+			key(*editor, Qt::Key_Return);
+		}
+		QApplication::processEvents();
+		TEST_COMPARE(scope.aliases()[1], QString("Star"));
+		TEST_COMPARE(session.undoStack().count(), steps + 2);
+
+		// Undo and redo (edit mode): the saved alias and the panel follow.
+		TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(scope.aliases()[1].isEmpty() && scope.aliases()[0] == QLatin1String("Main contactor"));
+		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
+		TEST_ASSERT(scope.aliases()[0].isEmpty());
+		TEST_ASSERT(session.context().project.scope.traces[0].alias.isEmpty());
+		TEST_COMPARE(lanes->topLevelItem(0)->text(0), names[0]);
+		TEST_ASSERT(session.run(QStringLiteral("edit.redo")).ok);
+		TEST_COMPARE(scope.aliases()[0], QString("Main contactor"));
+		TEST_COMPARE(session.context().project.scope.traces[0].alias, QString("Main contactor"));
+		// The notation as alias clears it.
+		TEST_ASSERT(session.run(QStringLiteral("scope.alias"), { { "signal", names[1] }, { "alias", names[1] } }).ok);
+		TEST_ASSERT(scope.aliases()[1].isEmpty());
+
+		// Saved and opened again: the alias is back on its lane.
+		const QString path = dir.filePath(QStringLiteral("alias.csim"));
+		TEST_ASSERT(session.run(QStringLiteral("file.saveAs"), { { "path", path } }).ok);
+		TEST_ASSERT(window.openProject(path));
+		TEST_COMPARE(scope.signalNames(), names);
+		TEST_COMPARE(scope.aliases()[0], QString("Main contactor"));
 		QApplication::processEvents();
 	}
 };

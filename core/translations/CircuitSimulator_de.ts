@@ -3771,6 +3771,14 @@
         <translation>Das Zeitfenster endet bei der aktuellen Zeit; Scrollen schaltet das aus.</translation>
     </message>
     <message>
+        <source>Show All</source>
+        <translation>Alles zeigen</translation>
+    </message>
+    <message>
+        <source>Shows the whole recorded time (Ctrl+0). Ctrl+wheel over the diagram zooms the time.</source>
+        <translation>Zeigt die ganze aufgezeichnete Zeit (Strg+0). Strg+Mausrad über dem Diagramm zoomt die Zeit.</translation>
+    </message>
+    <message>
         <source>Signal</source>
         <translation>Signal</translation>
     </message>
@@ -3815,12 +3823,12 @@
         <translation>SVG-Bild (*.svg);;PNG-Bild (*.png);;CSV-Tabelle (*.csv)</translation>
     </message>
     <message>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
+        <source>Custom (%1)</source>
+        <translation>Benutzerdefiniert (%1)</translation>
     </message>
     <message>
-        <source>Δt = %1</source>
-        <translation>Δt = %1</translation>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
     </message>
     <message>
         <source>Click: cursor 1, Shift+click: cursor 2</source>
@@ -5395,6 +5403,17 @@
     <message>
         <source>Test scripts (*.test.js *.js);;All files (*)</source>
         <translation>Testskripte (*.test.js *.js);;Alle Dateien (*)</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::TraceRenderer</name>
+    <message>
+        <source>Δt = %1</source>
+        <translation>Δt = %1</translation>
+    </message>
+    <message>
+        <source>1/Δt = %1</source>
+        <translation>1/Δt = %1</translation>
     </message>
 </context>
 <context>
@@ -7259,6 +7278,14 @@
     <message>
         <source>Clear Scope</source>
         <translation>Oszilloskop leeren</translation>
+    </message>
+    <message>
+        <source>Sets the name a Scope lane shows instead of its notation, also in the exports; an empty alias shows the notation again.</source>
+        <translation>Setzt den Namen, den eine Spur des Oszilloskops statt ihrer Notation zeigt, auch in den Exporten; ein leerer Alias zeigt wieder die Notation.</translation>
+    </message>
+    <message>
+        <source>Rename Scope Lane</source>
+        <translation>Oszilloskop-Spur umbenennen</translation>
     </message>
     <message>
         <source>Writes the Scope panel&apos;s lanes, time window and cursors as a timing diagram (SVG, PNG) or a table (CSV).</source>
