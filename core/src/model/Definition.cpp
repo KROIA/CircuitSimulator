@@ -989,11 +989,11 @@ namespace CircuitSimulator
 				result.shapes.push_back(lineShape({ x, -2 }, { x, -0.6 }));
 				result.shapes.push_back(lineShape({ x, 2 }, { x, 0.6 }));
 				if (!normallyOpen)
-					result.shapes.push_back(lineShape({ x, -0.6 }, { x + 0.45, -0.6 }));	// the hook of the NC contact
+					result.shapes.push_back(lineShape({ x, -0.6 }, { x + 0.6, -0.6 }));	// the hook of the NC contact, crossed by the blade
 				SymbolShape blade;
 				blade.type = SymbolShape::Type::Group;
 				blade.pivot = QPointF(x, 0.6);
-				blade.shapes = { lineShape({ x, 0.6 }, normallyOpen ? QPointF(x - 0.6, -0.5) : QPointF(x + 0.45, -0.6)) };
+				blade.shapes = { lineShape({ x, 0.6 }, normallyOpen ? QPointF(x - 0.6, -0.5) : QPointF(x + 0.5, -0.73)) };
 				blade.rules = { stateRule(SymbolRule::Target::Rotation, when, kBladeTurn, normallyOpen) };
 				result.shapes.push_back(blade);
 			}

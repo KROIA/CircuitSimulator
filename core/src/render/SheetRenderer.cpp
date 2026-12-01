@@ -82,7 +82,7 @@ namespace CircuitSimulator
 			{
 				const QPointF pivot(x, bottom - stub);
 				const QPointF tip(x + box.width() * 0.42, top + stub * 0.7);
-				painter.drawLine(QPointF(x, top + stub), QPointF(x + box.width() / 3, top + stub));
+				painter.drawLine(QPointF(x, top + stub), QPointF(x + box.width() * 0.48, top + stub));	// crossed by the blade (08 section 3.1)
 				painter.drawLine(pivot, tip);
 				drawGlyphDelayMark(painter, pivot, tip, delay);
 				return;
