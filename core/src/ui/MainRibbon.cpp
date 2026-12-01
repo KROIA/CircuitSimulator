@@ -19,6 +19,7 @@
 #include <QAction>
 #include <QHBoxLayout>
 #include <QMainWindow>
+#include <QTabBar>
 #include <QToolBar>
 #include <QToolButton>
 #include <algorithm>
@@ -47,7 +48,7 @@ namespace CircuitSimulator
 		bar->toggleViewAction()->setVisible(false);	// no "hide the ribbon" in the toolbar context menu
 		m_window.addToolBar(Qt::TopToolBarArea, bar);
 		m_bar = bar;
-		m_ribbon = new Ribbon(bar);	// tab colours: setTheme() (BUG-4)
+		m_ribbon = new Ribbon(bar);	// the hovered tab's colour: setTheme()
 
 		// 06 section 2, with the groups that have commands so far.
 		RibbonTab* file = addTab(QStringLiteral("file"), tr("File"));
@@ -186,28 +187,22 @@ namespace CircuitSimulator
 			for (QAction* action : createThemeActions(m_hub, theme, &m_window))
 				(new RibbonButton(action, group))->setObjectName(QStringLiteral("ribbon.") + action->objectName());
 		}
-		m_libraryStyle = m_ribbon->getTabWidget()->styleSheet();
 	}
 
 	void MainRibbon::setTheme(Theme::Kind kind)
 	{
-		// RibbonWidget paints unselected tabs white and hovered ones light blue, so with a dark palette their
-		// (white) titles vanish; the selected tab and the borders keep the palette of the ribbon's creation (BUG-4).
-		// Until the library takes the colours from the palette: the window colour, the palette's highlight when
-		// hovered, its mid colour for the borders; set again on every theme switch.
+		// RibbonWidget (1.1.0) takes the tab colours from the tab widget's palette and applies them again on a palette
+		// change: the window colour for the tabs and the tab widget, the mid colour for the borders. It applies them
+		// while the application palette change is still under way, so its tab widget keeps the previous theme's palette
+		// (one switch behind, BUG-4 addendum): the palette is resolved from the application palette again, and the
+		// library applies its colours from it.
+		m_ribbon->getTabWidget()->setPalette(QPalette());
+		// Its hovered tab is a light tint of the highlight; the app keeps the full highlight with the highlighted text,
+		// on the tab bar's own style sheet (preferred to the tab widget's, which the library sets on every palette change).
 		const QPalette colours = AppTheme::palette(kind);
-		m_ribbon->getTabWidget()->setStyleSheet(m_libraryStyle
-			// T-214: the tab widget's own background too; the library gives it a white Window colour, which a
-			// style sheet rule replaces (a palette set next to the style sheet does not survive its repolish).
-			+ QStringLiteral("QTabWidget { background-color: %1; }"
-							 " QTabWidget::pane { border-top: 1px solid %3; }"
-							 " QTabBar::tab { color: %4; }"
-							 " QTabBar::tab:!selected { background-color: %1; border-bottom: 1px solid %3; }"
-							 " QTabBar::tab:!selected:hover { background-color: %2; color: %5; }"
-							 " QTabBar::tab:selected, QTabBar::tab:selected:hover { background-color: %1; border-top: 1px solid %3;"
-							 " border-right: 1px solid %3; border-left: 1px solid %3; border-bottom: 1px solid %1; color: %4; }")
-				  .arg(colours.color(QPalette::Window).name(), colours.color(QPalette::Highlight).name(), colours.color(QPalette::Mid).name(),
-					   colours.color(QPalette::WindowText).name(), colours.color(QPalette::HighlightedText).name()));
+		if (QTabBar* tabs = m_ribbon->getTabBar())
+			tabs->setStyleSheet(QStringLiteral("QTabBar::tab:!selected:hover { background-color: %1; color: %2; }")
+									.arg(colours.color(QPalette::Highlight).name(), colours.color(QPalette::HighlightedText).name()));
 	}
 
 	void MainRibbon::setSimulating(bool simulating)

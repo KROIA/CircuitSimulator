@@ -63,9 +63,9 @@ namespace CircuitSimulator
 
 		// The toolbar and the tabs; also ExportTools, LibraryTools and the Renumber dialog's commands (window children).
 		void build(FileWorkflow& files, ComponentBrowser& browser, const SheetToolSet& tools, SymbolEditors& editors);
-		// The View tab's group "Theme" (AppTheme's actions); keeps the library's tab style sheet for setTheme.
+		// The View tab's group "Theme" (AppTheme's actions).
 		void addThemeGroup(AppTheme& theme);
-		// BUG-4: the tab colours of the theme (on the library's own style sheet).
+		// The hovered tab's colours of the theme (the palette's highlight); the library takes the others from the palette.
 		void setTheme(Theme::Kind kind);
 		// Home and Insert hidden while simulating, the Simulation tab current.
 		void setSimulating(bool simulating);
@@ -95,6 +95,5 @@ namespace CircuitSimulator
 		RibbonWidget::RibbonTab* m_simulationTab = nullptr;
 		RibbonWidget::RibbonTab* m_blockTab = nullptr;
 		SheetFormatBox* m_sheetFormat = nullptr;
-		QString m_libraryStyle;	// the tab widget's style sheet from the library (BUG-4)
 	};
 }

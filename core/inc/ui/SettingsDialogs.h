@@ -37,8 +37,8 @@ namespace CircuitSimulator
 	class UpdateNotice;
 
 	// The AppSettings editor in a modal dialog "settingsDialog" (editor "settingsDialog.editor"): the groups of
-	// AppSettingsStore. Save validates (a shortcut clash shows a message box and nothing is saved), applies and writes
-	// the values, then closes the dialog; Cancel closes it. The library's buttons are "save_pushButton",
+	// AppSettingsStore::dialogGroups(). Save validates (a shortcut clash shows a message box and nothing is saved), applies
+	// and writes settings.json, then closes the dialog; Cancel closes it. The library's buttons are "save_pushButton",
 	// "cancel_pushButton" and "resetGroup_pushButton" (reset all of the shown group); each row has its own reset.
 	// Group Navigation (T-094): the mouse-button field of view.up, view.down, view.back and view.forward is a capture
 	// field "settings.mouseButton.<command id>": click into it and press a mouse button other than the left, right and
@@ -78,7 +78,8 @@ namespace CircuitSimulator
 		static int mouseFieldWidth(const QWidget& field);
 
 	protected:
-		// The editor hides itself after Save or Cancel: the dialog closes with it.
+		// The rows of the editor (capture, data folder, update and key fields). The dialog closes on the editor's saved()
+		// and cancelled() signals.
 		bool eventFilter(QObject* watched, QEvent* event) override;
 
 	private:

@@ -281,7 +281,7 @@ namespace CircuitSimulator
 			m_docks->scopePanel()->setTheme(kind);
 			m_docks->phasorPanel()->setTheme(kind);
 			m_tools->setTheme(kind);	// the part icons
-			m_mainRibbon->setTheme(kind);	// the tab colours (BUG-4)
+			m_mainRibbon->setTheme(kind);	// the hovered tab's colours
 		};
 		connect(m_theme, &AppTheme::changed, this, apply);
 		apply(m_theme->kind());

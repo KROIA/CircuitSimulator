@@ -179,7 +179,7 @@ namespace CircuitSimulator
 			&& last->second->focusPolicy() != Qt::NoFocus)
 			return last->second;
 		if (pane == m_ribbonBar && m_ribbon)
-			if (QTabBar* tabs = m_ribbon->getTabWidget()->findChild<QTabBar*>(); tabs && tabs->isVisible())
+			if (QTabBar* tabs = m_ribbon->getTabBar(); tabs && tabs->isVisible())
 				return tabs;
 		const QList<QWidget*> widgets = focusables(pane);
 		return widgets.isEmpty() ? nullptr : widgets.front();

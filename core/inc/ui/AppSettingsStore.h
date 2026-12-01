@@ -18,6 +18,12 @@
 #include <utility>
 #include <vector>
 
+namespace AppSettings
+{
+	class ISetting;
+	class SettingsGroup;
+}
+
 namespace CircuitSimulator
 {
 	// The application settings, through the user's AppSettings library.
@@ -47,8 +53,9 @@ namespace CircuitSimulator
 	//   other instances do not lose each other's entries.
 	// - `viewState.json`: the open sheet tabs per project id (04 section 9: view state is never in the project file),
 	//   read again before each change like the recent files.
-	// The files use stable keys; the dialog shows translated names (they are swapped in around each save and load).
-	// Choice values (theme, uiScale, language) and mouse buttons are stored as their stable value too.
+	// The files use stable keys (the AppSettings keys); the dialog shows translated names. The choices (theme, uiScale,
+	// language) are AppSettings selections, which store their stable value; the mouse buttons are stored as their stable
+	// value too (swapped in around each save and load). The settings dialog shows the groups of dialogGroups().
 	// Shortcuts: the defaults come from the registry (ActionHub registers the commands) and from
 	// PlaceTool::defaultPartShortcuts (PlaceTool registers the parts). Two entries clash when they have the same key
 	// sequence and can be active in the same mode (edit or simulation; parts are edit mode): the dialog refuses to
@@ -95,6 +102,9 @@ namespace CircuitSimulator
 		QString folder() const { return m_directory; }
 		// Writes settings.json; false when it could not be written.
 		bool save();
+		// The groups the settings dialog shows, in its order: general to updates (not window, scriptHost, updateState
+		// and the recent files).
+		std::vector<AppSettings::SettingsGroup*> dialogGroups() const;
 
 		int undoLimit() const;
 		int autosaveMinutes() const;
@@ -223,7 +233,7 @@ namespace CircuitSimulator
 		void resetClashingPartKeys();
 		void emitAll();
 		// Calls `changed` when the setting's value changes, except while loading, saving or switching.
-		void watch(QObject* setting, std::function<void()> changed);
+		void watch(AppSettings::ISetting* setting, std::function<void()> changed);
 		std::unique_ptr<Impl> m;
 		std::map<QObject*, std::function<void()>> m_watched;
 		QString m_directory;

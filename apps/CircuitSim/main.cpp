@@ -2,7 +2,7 @@
 // @brief CircuitSim: the window app. Creates the application and the main window from the library; a project path
 // given as the first argument is opened through the file workflow (save prompt, lock, errors in a message box).
 // At start (T-054): the crash handler (Windows) writes crash dumps to `<app data>/crashes`, the log goes to
-// `<app data>/logs/CircuitSim.log` (the previous run's log is kept as CircuitSim.previous.log), and once the window
+// `<app data>/logs/CircuitSim.log` (the previous run's log is kept as CircuitSim.1.log), and once the window
 // shows, autosaves left by a crash are offered for recovery. `<app data>` is AppFolders::dataDirectory(): the
 // executable's folder in portable mode (T-057).
 // Command line (T-062): `CircuitSim [--profile <file.prof>] [--run] [<project>]`. `--profile` records an easy_profiler
@@ -34,9 +34,6 @@
 #endif
 
 #ifdef Q_OS_WIN
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
 #include "CrashReport.h"
 #include <windows.h>
 #include <sddl.h>
@@ -147,17 +144,12 @@ int main(int argc, char* argv[])
 #endif
 
 #if LOGGER_LIBRARY_AVAILABLE == 1
-	// The log file is rewritten at each start: keep the previous run's (a crash's) log next to it.
+	// The log file is rewritten at each start: the plotter keeps the previous run's (a crash's) log as CircuitSim.1.log.
 	const QString logs = appData.filePath(QStringLiteral("logs"));
 	QDir().mkpath(logs);
 	const QString logFile = QDir(logs).filePath(QStringLiteral("CircuitSim.log"));
-	const QString previousLog = QDir(logs).filePath(QStringLiteral("CircuitSim.previous.log"));
-	if (QFile::exists(logFile))
-	{
-		QFile::remove(previousLog);
-		QFile::rename(logFile, previousLog);
-	}
-	const auto logPlotter = std::make_unique<Log::FilePlotter>(QDir::toNativeSeparators(logFile).toStdString());
+	const auto logPlotter = std::make_unique<Log::FilePlotter>(QDir::toNativeSeparators(logFile).toStdString(),
+															   Log::DateTime::Format(Log::DateTime::hourMinuteSecondMillisecond | Log::DateTime::yearMonthDay), 1);
 	CircuitSimulator::Logger::logInfo("CircuitSim " + version + " started");
 #endif
 #ifndef CS_PROFILING

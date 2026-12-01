@@ -88,8 +88,8 @@ namespace CircuitSimulator
 		layout->setContentsMargins(0, 0, 0, 0);
 		m_editor = new AppSettings::UI::UI_AppSettingsEditor(this);
 		m_editor->setObjectName("settingsDialog.editor");
+		m_editor->setGroups(AppSettingsStore::instance().dialogGroups());
 		layout->addWidget(m_editor);
-		m_editor->installEventFilter(this);
 		// The editor makes the rows of a group when it shows it (T-094: mouse-button capture fields).
 		if (QScrollArea* area = m_editor->findChild<QScrollArea*>())
 			m_rows = area->widget();
@@ -97,6 +97,9 @@ namespace CircuitSimulator
 			m_rows->installEventFilter(this);
 		if (m_scripting)
 			addScriptsPage();
+		// The editor applied (Save) or discarded (Cancel) the values itself; after the Scripts page's Save.
+		connect(m_editor, &AppSettings::UI::UI_AppSettingsEditor::saved, this, [this]() { done(QDialog::Accepted); });
+		connect(m_editor, &AppSettings::UI::UI_AppSettingsEditor::cancelled, this, [this]() { done(QDialog::Accepted); });
 		resize(760, 520);
 	}
 
@@ -104,8 +107,7 @@ namespace CircuitSimulator
 	{
 		QVBoxLayout* rows = m_editor->findChild<QVBoxLayout*>(QStringLiteral("settingsLayout"));
 		QTreeWidget* groups = m_editor->findChild<QTreeWidget*>(QStringLiteral("group_treeWidget"));
-		QPushButton* save = m_editor->findChild<QPushButton*>(QStringLiteral("save_pushButton"));
-		if (!rows || !groups || !save)
+		if (!rows || !groups)
 			return;
 		m_scripts = new ScriptHost::ScriptsWidget(m_editor);
 		m_scripts->setObjectName(QStringLiteral("settings.scripts"));
@@ -118,10 +120,8 @@ namespace CircuitSimulator
 		connect(groups, &QTreeWidget::currentItemChanged, this, [this](QTreeWidgetItem* current) {
 			showScriptsPage(current && !current->parent() && current->text(0) == AppSettingsStore::scriptsGroupName());
 		});
-		// After the editor's own Save (connected first): it hid itself when the values were valid.
-		connect(save, &QPushButton::clicked, this, [this]() {
-			if (m_editor->isVisible() || !m_scripting)
-				return;
+		// After the editor saved valid values.
+		connect(m_editor, &AppSettings::UI::UI_AppSettingsEditor::saved, this, [this]() {
 			m_scripts->apply();
 			AppSettingsStore::instance().setScriptSettings(m_scripting->userSettings());
 		});
@@ -141,8 +141,6 @@ namespace CircuitSimulator
 
 	bool SettingsDialog::eventFilter(QObject* watched, QEvent* event)
 	{
-		if (watched == m_editor && event->type() == QEvent::Hide && isVisible())
-			done(QDialog::Accepted);	// the editor applied (Save) or discarded (Cancel) the values itself
 		if (watched == m_rows && event->type() == QEvent::ChildAdded)
 			watchRow(static_cast<QChildEvent*>(event)->child());
 		if (watched->property(kDataFolderProperty).isValid() && event->type() == QEvent::ChildPolished)

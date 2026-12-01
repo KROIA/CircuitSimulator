@@ -116,7 +116,7 @@ private:
 		TEST_ASSERT(view.theme() == Theme::Kind::Dark);
 		TEST_COMPARE(viewPixel(view), Theme::get(Theme::Kind::Dark).bg);
 		TEST_COMPARE(panel->palette().color(QPalette::Window), darkWindow);
-		// The ribbon tabs' workaround style sheet (BUG-4) follows.
+		// The ribbon tabs' style sheet (RibbonWidget, from the palette) follows.
 		TEST_ASSERT(window.ribbon().getTabWidget()->styleSheet().contains(darkWindow.name()));
 
 		// A new window starts with the stored mode.
@@ -237,7 +237,11 @@ private:
 			TEST_ASSERT_M(error->styleSheet().contains(messageColour(MessageTone::Error, kind).name()), name);
 			TEST_ASSERT_M(ribbonTabs->palette().color(QPalette::Window).rgb() == expected.color(QPalette::Window).rgb(),
 						  std::string(name) + " ribbon " + ribbonTabs->palette().color(QPalette::Window).name().toStdString());
-			TEST_ASSERT_M(ribbonTabs->styleSheet().contains(expected.color(QPalette::WindowText).name()), name);
+			TEST_ASSERT_M(ribbonTabs->styleSheet().contains(expected.color(QPalette::Window).name()), name);
+			TEST_ASSERT_M(ribbonTabs->styleSheet().contains(expected.color(QPalette::Mid).name()), name);
+			// The hovered tab: the app's full highlight on the tab bar.
+			TEST_ASSERT_M(window.ribbon().getTabBar()->styleSheet().contains(expected.color(QPalette::Highlight).name()), name);
+			TEST_ASSERT_M(window.ribbon().getTabBar()->styleSheet().contains(expected.color(QPalette::HighlightedText).name()), name);
 		}
 		TEST_ASSERT(messageColour(MessageTone::Error, Theme::Kind::Dark) != messageColour(MessageTone::Error, Theme::Kind::Light));
 		TEST_ASSERT(messageColour(MessageTone::Warning, Theme::Kind::Dark) != messageColour(MessageTone::Warning, Theme::Kind::Light));
