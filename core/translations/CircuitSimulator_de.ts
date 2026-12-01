@@ -1934,6 +1934,14 @@
         <translation>Quelle</translation>
     </message>
     <message>
+        <source>Copy</source>
+        <translation>Kopieren</translation>
+    </message>
+    <message>
+        <source>Copy all</source>
+        <translation>Alle kopieren</translation>
+    </message>
+    <message>
         <source>%1 failed.</source>
         <translation>%1 fehlgeschlagen.</translation>
     </message>

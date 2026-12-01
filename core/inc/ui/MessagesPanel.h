@@ -11,6 +11,7 @@
 #include <optional>
 #include <vector>
 
+class QAction;
 class QTableWidget;
 class QToolButton;
 
@@ -36,8 +37,12 @@ namespace CircuitSimulator
 	// (SheetView::bringIntoView, T-135: nothing moves when they are fully visible). A click
 	// on a row brings the location into view and pulses it when the current view shows it, and so does the activation
 	// (SheetView::attend, I-009).
+	// Rows are copyable (T-228): the table selects several rows; Ctrl+C and the context menu's Copy put the selected rows
+	// on the clipboard, Copy all every row the filter lets through, one line per row with the four columns separated by
+	// tabs (rowsText). The message cell's tooltip shows the whole message text and the diagnostic line below it.
 	// Object names: "messages", the table "messages.table", the filter buttons "messages.filter.<compile|erc|runtime|
-	// command>" (checked = shown) and "messages.clear". Each row's first cell carries the code (Qt::UserRole) and the
+	// command>" (checked = shown), "messages.clear" and the table's context-menu actions "messages.copy" and
+	// "messages.copyAll". Each row's first cell carries the code (Qt::UserRole) and the
 	// element it jumps to (kElementRole, 0 = none), an id in the block of the jump.
 	class CIRCUIT_SIMULATOR_API MessagesPanel : public QWidget
 	{
@@ -86,6 +91,11 @@ namespace CircuitSimulator
 		// Goes to the location of `diagnostic` as activate() does for a row (T-206: a result of the Tests panel); `root`
 		// is the block it was compiled from (null = the project's root). False when it has no location to go to.
 		bool jumpTo(const Diagnostic& diagnostic, const QUuid& root = {});
+		// The text Copy (`all` false: the selected rows) or Copy all (`all` true) puts on the clipboard: the rows the
+		// filter lets through, in table order, one line per row, the columns separated by tabs (T-228). Empty without rows.
+		QString rowsText(bool all) const;
+		// Puts rowsText(all) on the clipboard; false (and the clipboard unchanged) when it is empty.
+		bool copyRows(bool all);
 
 		static Category categoryOf(Diagnostic::Source source);
 		// The localized text of a diagnostic: its message with the arguments filled in (code and arguments for an
@@ -101,6 +111,9 @@ namespace CircuitSimulator
 
 	signals:
 		void countsChanged(int warnings, int errors);
+
+	protected:
+		bool eventFilter(QObject* watched, QEvent* event) override;
 
 	private:
 		struct Row
@@ -134,6 +147,8 @@ namespace CircuitSimulator
 		QPointer<SheetView> m_view;
 		Locator m_locator;
 		QTableWidget* m_table = nullptr;
+		QAction* m_copy = nullptr;
+		QAction* m_copyAll = nullptr;
 		std::map<Category, QToolButton*> m_filters;
 		std::vector<Row> m_check;
 		std::vector<Row> m_runtime;

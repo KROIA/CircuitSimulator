@@ -11,6 +11,8 @@
 #include <QAction>
 #include <QDockWidget>
 #include <QFile>
+#include <QIcon>
+#include <QImage>
 #include <QMenu>
 #include <QPushButton>
 #include <QTabBar>
@@ -93,6 +95,7 @@ public:
 		: Test("TST_commandFrontEnd")
 	{
 		ADD_TEST(TST_commandFrontEnd::ribbonNamesAndIcons);
+		ADD_TEST(TST_commandFrontEnd::newPartHasOwnIcon);
 		ADD_TEST(TST_commandFrontEnd::editButtonsDisabledWhileSimulating);
 		ADD_TEST(TST_commandFrontEnd::tabsSwitchWithMode);
 		ADD_TEST(TST_commandFrontEnd::actionFollowsEnabledCheck);
@@ -156,6 +159,38 @@ private:
 		TEST_ASSERT(QFile::exists(ActionHub::genericIconPath()));
 		// A missing file falls back to the generic icon.
 		TEST_ASSERT(!ActionHub::iconFor(QStringLiteral(":/icons/commands/no.such.svg")).isNull());
+	}
+
+	// T-228: New Part... (component browser button and ribbon) has its own icon, not the generic one.
+	TEST_FUNCTION(newPartHasOwnIcon)
+	{
+		TEST_START;
+		using namespace CommandFrontEndTestHelpers;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatchAndSelectK1(window));
+		const CommandInfo* info = window.session().registry().info(QStringLiteral("dialog.newPart"));
+		TEST_ASSERT(info != nullptr);
+		if (!info)
+			return;
+		TEST_COMPARE(info->icon, QStringLiteral(":/icons/commands/dialog.newPart.svg"));
+		TEST_ASSERT(QFile::exists(info->icon));
+		const QImage generic = QIcon(ActionHub::genericIconPath()).pixmap(24, 24).toImage();
+		QAction* action = window.actionHub().action(QStringLiteral("dialog.newPart"));
+		TEST_ASSERT(action != nullptr);
+		if (!action)
+			return;
+		const QImage own = action->icon().pixmap(24, 24).toImage();
+		TEST_ASSERT(!own.isNull());
+		TEST_ASSERT_M(own != generic, "dialog.newPart does not show the generic icon");
+		// The component browser's button and the ribbon's show that action.
+		TEST_ASSERT(window.actionHub().run(QStringLiteral("view.panel.library"), { { "visible", true } }).ok);
+		QToolButton* button = nullptr;
+		TEST_ASSERT(UnitTest::Gui::waitFor([&button]() { return (button = UnitTest::Gui::find<QToolButton>("componentBrowser.newPart")) != nullptr; }));
+		TEST_ASSERT(button && button->defaultAction() == action);
+		QToolButton* ribbon = UnitTest::Gui::find<QToolButton>("ribbon.dialog.newPart");
+		TEST_ASSERT(ribbon && ribbon->defaultAction() == action);
 	}
 
 	TEST_FUNCTION(editButtonsDisabledWhileSimulating)

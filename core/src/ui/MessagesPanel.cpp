@@ -5,7 +5,10 @@
 #include "edit/PartOperations.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
+#include <QAction>
 #include <QApplication>
+#include <QClipboard>
+#include <QKeyEvent>
 #include <algorithm>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -286,7 +289,7 @@ namespace CircuitSimulator
 		m_table->setHorizontalHeaderLabels({ tr("Severity"), tr("Message"), tr("Location"), tr("Source") });
 		m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);
 		m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
-		m_table->setSelectionMode(QAbstractItemView::SingleSelection);
+		m_table->setSelectionMode(QAbstractItemView::ExtendedSelection);	// copyable rows (T-228)
 		m_table->setWordWrap(false);
 		m_table->verticalHeader()->hide();
 		m_table->horizontalHeader()->setSectionResizeMode(SeverityColumn, QHeaderView::ResizeToContents);
@@ -295,6 +298,21 @@ namespace CircuitSimulator
 		m_table->horizontalHeader()->setSectionResizeMode(SourceColumn, QHeaderView::ResizeToContents);
 		connect(m_table, &QTableWidget::activated, this, [this](const QModelIndex& index) { activate(index.row()); });
 		connect(m_table, &QTableWidget::cellClicked, this, [this](int row, int) { attend(row); });
+
+		// Copy and Copy all (T-228). The shortcut is shown in the menu; the key itself is taken by the event filter, so
+		// that the window's edit.copy does not get it while the table has the focus.
+		m_copy = new QAction(tr("Copy"), m_table);
+		m_copy->setObjectName(QStringLiteral("messages.copy"));
+		m_copy->setShortcut(QKeySequence::Copy);
+		m_copy->setShortcutContext(Qt::WidgetShortcut);
+		connect(m_copy, &QAction::triggered, this, [this]() { copyRows(false); });
+		m_copyAll = new QAction(tr("Copy all"), m_table);
+		m_copyAll->setObjectName(QStringLiteral("messages.copyAll"));
+		connect(m_copyAll, &QAction::triggered, this, [this]() { copyRows(true); });
+		m_table->addAction(m_copy);
+		m_table->addAction(m_copyAll);
+		m_table->setContextMenuPolicy(Qt::ActionsContextMenu);
+		m_table->installEventFilter(this);
 
 		QVBoxLayout* layout = new QVBoxLayout(this);
 		layout->setContentsMargins(2, 2, 2, 2);
@@ -459,6 +477,56 @@ namespace CircuitSimulator
 			return false;
 		m_view->bringIntoView(jump->elements);	// T-135
 		return m_view->attend(jump->element);
+	}
+
+	QString MessagesPanel::rowsText(bool all) const
+	{
+		std::vector<int> rows;
+		if (all)
+			for (int row = 0; row < m_table->rowCount(); ++row)
+				rows.push_back(row);
+		else
+		{
+			for (const QModelIndex& index : m_table->selectionModel()->selectedRows())
+				rows.push_back(index.row());
+			std::sort(rows.begin(), rows.end());
+		}
+		QStringList lines;
+		for (const int row : rows)
+		{
+			if (m_table->isRowHidden(row))
+				continue;
+			QStringList cells;
+			for (int column = 0; column < ColumnCount; ++column)
+			{
+				const QTableWidgetItem* item = m_table->item(row, column);
+				cells.append(item ? item->text() : QString());
+			}
+			lines.append(cells.join(QLatin1Char('\t')));
+		}
+		return lines.join(QLatin1Char('\n'));
+	}
+
+	bool MessagesPanel::copyRows(bool all)
+	{
+		const QString text = rowsText(all);
+		if (text.isEmpty())
+			return false;
+		QApplication::clipboard()->setText(text);
+		return true;
+	}
+
+	bool MessagesPanel::eventFilter(QObject* watched, QEvent* event)
+	{
+		if (watched == m_table && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress)
+			&& static_cast<QKeyEvent*>(event)->matches(QKeySequence::Copy))
+		{
+			event->accept();
+			if (event->type() == QEvent::KeyPress)
+				copyRows(false);
+			return true;
+		}
+		return QWidget::eventFilter(watched, event);
 	}
 
 	MessagesPanel::Category MessagesPanel::categoryOf(Diagnostic::Source source)
@@ -637,8 +705,9 @@ namespace CircuitSimulator
 			const std::optional<Jump> jump = jumpOf(shown);
 			severity->setData(kElementRole, qulonglong(jump ? jump->element : 0));
 			m_table->setItem(row, SeverityColumn, severity);
-			QTableWidgetItem* message = new QTableWidgetItem(messageText(diagnostic));
-			message->setToolTip(diagnosticLine(diagnostic));
+			const QString text = messageText(diagnostic);
+			QTableWidgetItem* message = new QTableWidgetItem(text);
+			message->setToolTip(text + QLatin1Char('\n') + diagnosticLine(diagnostic));	// the whole text, also when the column cuts it (T-228)
 			m_table->setItem(row, MessageColumn, message);
 			m_table->setItem(row, LocationColumn, new QTableWidgetItem(locationText(m_session.context().project, diagnostic, shown.root)));
 			m_table->setItem(row, SourceColumn, new QTableWidgetItem(sources[int(categoryOf(diagnostic.source))]));

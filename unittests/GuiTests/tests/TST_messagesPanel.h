@@ -13,6 +13,8 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QApplication>
+#include <QClipboard>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QStatusBar>
 #include <QStatusTipEvent>
@@ -69,6 +71,7 @@ public:
 		ADD_TEST(TST_messagesPanel::shortCircuitShowsErrorState);
 		ADD_TEST(TST_messagesPanel::countsUpdate);
 		ADD_TEST(TST_messagesPanel::filterBySource);
+		ADD_TEST(TST_messagesPanel::copyRows);
 		ADD_TEST(TST_messagesPanel::compileErrorBlocksStart);
 		ADD_TEST(TST_messagesPanel::everyEmittedCodeHasText);
 	}
@@ -311,6 +314,89 @@ private:
 	}
 
 	// A compile error keeps the project in edit mode and shows the error in the panel (D1).
+	// T-228: several rows can be selected; Copy, Ctrl+C and Copy all put them on the clipboard, one line per row with
+	// the columns separated by tabs; Copy all takes the rows the filter lets through; the message cell's tooltip
+	// carries the message text.
+	TEST_FUNCTION(copyRows)
+	{
+		TEST_START;
+		using namespace MessagesPanelTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(openLatch(window));
+		TEST_ASSERT(window.session().run(QStringLiteral("edit.place"), { { "definition", "Aux contact NO" }, { "x", 60 }, { "y", 30 } }).ok);
+		TEST_ASSERT(UnitTest::Gui::triggerAction(window.actionHub().action(QStringLiteral("erc.run"))));
+		TEST_ASSERT(!window.actionHub().run(QStringLiteral("view.fit"), { { "bogus", 1 } }).ok);	// a command row
+		MessagesPanel& messages = window.messages();
+		QTableWidget* rows = table();
+		TEST_ASSERT(rows != nullptr);
+		if (!rows)
+			return;
+		const int count = rows->rowCount();
+		TEST_ASSERT(count >= 3);
+		if (count < 3)
+			return;
+		TEST_COMPARE(int(rows->selectionMode()), int(QAbstractItemView::ExtendedSelection));
+		const auto line = [rows](int row) {
+			QStringList cells;
+			for (int column = 0; column < rows->columnCount(); ++column)
+				cells.append(rows->item(row, column)->text());
+			return cells.join(QLatin1Char('\t'));
+		};
+		for (int row = 0; row < count; ++row)
+			TEST_ASSERT(rows->item(row, 1)->toolTip().startsWith(rows->item(row, 1)->text()));
+
+		QAction* copy = rows->findChild<QAction*>(QStringLiteral("messages.copy"));
+		QAction* copyAll = rows->findChild<QAction*>(QStringLiteral("messages.copyAll"));
+		TEST_ASSERT(copy && copyAll && rows->actions().contains(copy) && rows->actions().contains(copyAll));
+		TEST_COMPARE(int(rows->contextMenuPolicy()), int(Qt::ActionsContextMenu));
+		if (!copy || !copyAll)
+			return;
+		QClipboard& clipboard = *QGuiApplication::clipboard();
+
+		// Rows 0 and 2 selected: Copy takes both, in table order.
+		rows->clearSelection();
+		rows->selectionModel()->select(rows->model()->index(2, 0), QItemSelectionModel::Select | QItemSelectionModel::Rows);
+		rows->selectionModel()->select(rows->model()->index(0, 0), QItemSelectionModel::Select | QItemSelectionModel::Rows);
+		const QString selected = line(0) + QLatin1Char('\n') + line(2);
+		TEST_COMPARE(messages.rowsText(false), selected);
+		clipboard.clear();
+		copy->trigger();
+		TEST_COMPARE(clipboard.text(), selected);
+
+		// Ctrl+C on the table: the table takes the shortcut (not the window's edit.copy) and copies the selection.
+		clipboard.clear();
+		QKeyEvent override(QEvent::ShortcutOverride, Qt::Key_C, Qt::ControlModifier);
+		override.ignore();
+		QApplication::sendEvent(rows, &override);
+		TEST_ASSERT(override.isAccepted());
+		TEST_ASSERT(UnitTest::Gui::keyClick(rows, Qt::Key_C, Qt::ControlModifier));
+		TEST_COMPARE(clipboard.text(), selected);
+
+		// Copy all: every row the filter lets through.
+		QStringList all;
+		for (int row = 0; row < count; ++row)
+			all.append(line(row));
+		clipboard.clear();
+		copyAll->trigger();
+		TEST_COMPARE(clipboard.text(), all.join(QLatin1Char('\n')));
+		const int command = rowOf(QStringLiteral("command.unknownArgument"));
+		TEST_ASSERT(command >= 0);
+		messages.setCategoryShown(MessagesPanel::Category::Command, false);
+		all.removeAt(command);
+		TEST_COMPARE(messages.rowsText(true), all.join(QLatin1Char('\n')));
+		messages.setCategoryShown(MessagesPanel::Category::Command, true);
+
+		// Nothing selected: Copy leaves the clipboard alone.
+		rows->clearSelection();
+		clipboard.setText(QStringLiteral("kept"));
+		TEST_ASSERT(!messages.copyRows(false));
+		TEST_COMPARE(clipboard.text(), QStringLiteral("kept"));
+		clipboard.clear();
+	}
+
 	TEST_FUNCTION(compileErrorBlocksStart)
 	{
 		TEST_START;

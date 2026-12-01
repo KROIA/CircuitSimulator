@@ -252,6 +252,8 @@ A **locked** block can be placed, simulated and exported, but nobody can look in
 
 The Messages panel shows where inside the hierarchy a problem is: the instance path, then the element, then the block name, for example `A2/K1 (Timer stage)`. Double-click the message to jump there: the right tab and instance open and the element is briefly highlighted. If the highlighted elements are not fully visible, the view scrolls to them, and zooms out only as far as needed to show them with some space around; if they are already visible, the view stays where it is (the same applies to Find results, cross-reference jumps and the Project panel's device rows).
 
+To pass messages on, select one or more rows (Ctrl+click, Shift+click) and press Ctrl+C, or right-click and choose **Copy**; **Copy all** copies every row the filter shows. Each row becomes one line with its columns separated by tabs, so it pastes into a spreadsheet as a table. Hover a message to read its full text when the column is too narrow.
+
 ## Editing improvements
 
 These changes make everyday drawing easier (they apply to all sheets, not only blocks).
