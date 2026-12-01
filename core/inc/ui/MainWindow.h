@@ -9,6 +9,7 @@
 #include "ui/BindTool.h"
 #include "ui/CentreViews.h"
 #include "ui/InsertTools.h"
+#include "ui/MainRibbon.h"
 #include "ui/PageNavigator.h"
 #include "ui/PanelDocks.h"
 #include "ui/OperateTool.h"
@@ -199,7 +200,7 @@ namespace CircuitSimulator
 		SheetView* viewShowing(const SheetView* except, const QUuid& block, Id sheet, const InstancePath& path, bool anySheet) const;
 		ActionHub& actionHub() { return *m_hub; }
 		PropertiesPanel& propertiesPanel();
-		RibbonWidget::Ribbon& ribbon() { return *m_ribbon; }
+		RibbonWidget::Ribbon& ribbon() { return *m_mainRibbon->ribbon(); }
 		MessagesPanel& messages();
 		StatusBar& status() { return *m_status; }
 		SimulationControls& simulationControls() { return *m_simulation; }
@@ -208,7 +209,7 @@ namespace CircuitSimulator
 		UpdateNotice& updates() { return *m_updates; }
 		AppTheme& appTheme() { return *m_theme; }
 		ComponentBrowser& componentBrowser();
-		SheetFormatBox& sheetFormatBox() { return *m_sheetFormat; }
+		SheetFormatBox& sheetFormatBox() { return *m_mainRibbon->sheetFormat(); }
 
 		// Opens through the file workflow (save prompt, lock; a failure in a message box and the Messages panel); a
 		// resource path opens as an untitled copy. Used by the command line (the examples: FileWorkflow::openExample).
@@ -290,10 +291,7 @@ namespace CircuitSimulator
 		void followCurrentView(SheetView* view);
 		void followActivePage(QWidget* page);
 		void setUpActions();
-		void createRibbon();
 		void setUpThemes();
-		RibbonWidget::RibbonTab* addTab(const QString& name, const QString& title);
-		void addButtons(RibbonWidget::RibbonButtonGroup* group, const QStringList& ids);
 		void check();
 		void updateMode();
 		void showFailure(const QString& what, const QString& command, const CommandResult& result);
@@ -310,11 +308,7 @@ namespace CircuitSimulator
 		std::unique_ptr<PageNavigator> m_pageNavigator;	// the document's pages, the report view (T-226)
 		std::unique_ptr<PanelDocks> m_docks;	// the panels, their layout and title bars (T-226)
 		std::unique_ptr<SheetToolSet> m_tools;	// the sheet tools and the part actions (T-226)
-		RibbonWidget::Ribbon* m_ribbon = nullptr;
-		RibbonWidget::RibbonTab* m_homeTab = nullptr;
-		RibbonWidget::RibbonTab* m_insertTab = nullptr;
-		RibbonWidget::RibbonTab* m_simulationTab = nullptr;
-		RibbonWidget::RibbonTab* m_blockTab = nullptr;
+		std::unique_ptr<MainRibbon> m_mainRibbon;	// the ribbon toolbar, its tabs and the tab colours (T-226)
 		bool m_destroying = false;	// set first in the destructor
 		FindBar* m_findBar = nullptr;
 		CommandPalette* m_palette = nullptr;
@@ -323,8 +317,6 @@ namespace CircuitSimulator
 		UpdateNotice* m_updates = nullptr;
 		AppTheme* m_theme = nullptr;
 		SimulationControls* m_simulation = nullptr;
-		SheetFormatBox* m_sheetFormat = nullptr;
-		QToolBar* m_ribbonBar = nullptr;
 		std::unique_ptr<FocusNavigator> m_focus;	// F6, Tab in pane order and the focus frame (T-226)
 	};
 }

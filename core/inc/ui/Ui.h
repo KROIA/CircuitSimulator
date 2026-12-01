@@ -27,6 +27,7 @@
 #include "ui/InsertTools.h"
 #include "ui/LabelTool.h"
 #include "ui/LibraryTools.h"
+#include "ui/MainRibbon.h"
 #include "ui/MainWindow.h"
 #include "ui/MessagesPanel.h"
 #include "ui/MouseNavigation.h"

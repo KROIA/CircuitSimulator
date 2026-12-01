@@ -1114,35 +1114,7 @@
     </message>
 </context>
 <context>
-    <name>CircuitSimulator::MainWindow</name>
-    <message>
-        <source>Library</source>
-        <translation>Bibliothek</translation>
-    </message>
-    <message>
-        <source>Pages</source>
-        <translation>Seiten</translation>
-    </message>
-    <message>
-        <source>Scope</source>
-        <translation>Oszilloskop</translation>
-    </message>
-    <message>
-        <source>%1 failed</source>
-        <translation>%1 fehlgeschlagen</translation>
-    </message>
-    <message>
-        <source>Create Block from Selection</source>
-        <translation>Block aus Auswahl erstellen</translation>
-    </message>
-    <message>
-        <source>New Block</source>
-        <translation>Neuer Block</translation>
-    </message>
-    <message>
-        <source>Goes back to the state at %1 s</source>
-        <translation>Zurück zum Zustand bei %1 s</translation>
-    </message>
+    <name>CircuitSimulator::MainRibbon</name>
     <message>
         <source>Ribbon</source>
         <translation>Menüband</translation>
@@ -1154,6 +1126,10 @@
     <message>
         <source>Project</source>
         <translation>Projekt</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Ausgabe</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -1208,6 +1184,10 @@
         <translation>Block</translation>
     </message>
     <message>
+        <source>Sheet</source>
+        <translation>Blatt</translation>
+    </message>
+    <message>
         <source>Labels</source>
         <translation>Netznamen</translation>
     </message>
@@ -1236,6 +1216,10 @@
         <translation>Fenster</translation>
     </message>
     <message>
+        <source>Pages</source>
+        <translation>Seiten</translation>
+    </message>
+    <message>
         <source>Panels</source>
         <translation>Bereiche</translation>
     </message>
@@ -1256,6 +1240,10 @@
         <translation>Momentaufnahmen</translation>
     </message>
     <message>
+        <source>Scope</source>
+        <translation>Oszilloskop</translation>
+    </message>
+    <message>
         <source>Measuring</source>
         <translation>Messen</translation>
     </message>
@@ -1266,6 +1254,10 @@
     <message>
         <source>Overlays</source>
         <translation>Einblendungen</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Bibliothek</translation>
     </message>
     <message>
         <source>Automation</source>
@@ -1279,6 +1271,25 @@
         <source>Theme</source>
         <translation>Farbschema</translation>
     </message>
+</context>
+<context>
+    <name>CircuitSimulator::MainWindow</name>
+    <message>
+        <source>%1 failed</source>
+        <translation>%1 fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Create Block from Selection</source>
+        <translation>Block aus Auswahl erstellen</translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation>Neuer Block</translation>
+    </message>
+    <message>
+        <source>Goes back to the state at %1 s</source>
+        <translation>Zurück zum Zustand bei %1 s</translation>
+    </message>
     <message>
         <source>Check: no problems found.</source>
         <translation>Prüfung: keine Probleme gefunden.</translation>
@@ -1291,16 +1302,8 @@
         </translation>
     </message>
     <message>
-        <source>Sheet</source>
-        <translation>Blatt</translation>
-    </message>
-    <message>
         <source>Open a project, or an example through File &gt; Open Example.</source>
         <translation>Öffnen Sie ein Projekt oder ein Beispiel über Datei &gt; Beispiel öffnen.</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation>Ausgabe</translation>
     </message>
 </context>
 <context>

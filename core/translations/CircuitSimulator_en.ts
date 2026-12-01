@@ -1114,35 +1114,7 @@
     </message>
 </context>
 <context>
-    <name>CircuitSimulator::MainWindow</name>
-    <message>
-        <source>Library</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pages</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Scope</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 failed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create Block from Selection</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>New Block</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Goes back to the state at %1 s</source>
-        <translation type="unfinished"></translation>
-    </message>
+    <name>CircuitSimulator::MainRibbon</name>
     <message>
         <source>Ribbon</source>
         <translation type="unfinished"></translation>
@@ -1153,6 +1125,10 @@
     </message>
     <message>
         <source>Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1208,6 +1184,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Labels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1236,6 +1216,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Pages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Panels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1256,6 +1240,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Measuring</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1265,6 +1253,10 @@
     </message>
     <message>
         <source>Overlays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Library</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1279,6 +1271,25 @@
         <source>Theme</source>
         <translation type="unfinished"></translation>
     </message>
+</context>
+<context>
+    <name>CircuitSimulator::MainWindow</name>
+    <message>
+        <source>%1 failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Block from Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Goes back to the state at %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
     <message>
         <source>Check: no problems found.</source>
         <translation type="unfinished"></translation>
@@ -1291,15 +1302,7 @@
         </translation>
     </message>
     <message>
-        <source>Sheet</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Open a project, or an example through File &gt; Open Example.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Output</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
