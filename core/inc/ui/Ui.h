@@ -22,6 +22,7 @@
 #include "ui/ExportTools.h"
 #include "ui/FileWorkflow.h"
 #include "ui/FindBar.h"
+#include "ui/FocusNavigator.h"
 #include "ui/InsertTools.h"
 #include "ui/LabelTool.h"
 #include "ui/LibraryTools.h"

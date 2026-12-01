@@ -38,7 +38,7 @@ namespace CircuitSimulator
 	class CommandPalette;
 	class FileWorkflow;
 	class FindBar;
-	class FocusFrame;
+	class FocusNavigator;
 	class ComponentBrowser;
 	class MessagesPanel;
 	class PagesPanel;
@@ -316,13 +316,8 @@ namespace CircuitSimulator
 		void showMessages();
 		void showProperties();
 		void placeDropped(const QString& definition, const QPoint& grid);
-		// Keyboard-only operation: the panes in their order, the pane of a widget, where F6 puts the focus in a pane.
+		// Keyboard-only operation: the panes in their order (FocusNavigator).
 		std::vector<QWidget*> panes() const;
-		QWidget* paneOf(const QWidget* widget) const;
-		QWidget* focusTarget(QWidget* pane) const;
-		void focusPanel(int step);
-		void giveFocus(QWidget* widget, Qt::FocusReason reason);
-		void updateFocusFrame();
 		// Pages (T-157): the panel's row follows the active centre tab; the report view follows a rebuild of the pages.
 		void updateShownPage();
 		void followPages();
@@ -386,7 +381,6 @@ namespace CircuitSimulator
 		ComponentBrowser* m_library = nullptr;
 		SheetFormatBox* m_sheetFormat = nullptr;
 		QToolBar* m_ribbonBar = nullptr;
-		FocusFrame* m_focusFrame = nullptr;
-		std::map<QWidget*, QPointer<QWidget>> m_lastFocus;	// by pane
+		std::unique_ptr<FocusNavigator> m_focus;	// F6, Tab in pane order and the focus frame (T-226)
 	};
 }

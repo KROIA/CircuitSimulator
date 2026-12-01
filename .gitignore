@@ -51,3 +51,5 @@ CLAUDE.md
 # Claude Code — per-machine settings, not shared.
 # Permission grants are a per-developer trust decision; each clone makes its own.
 .claude/settings.local.json
+
+.mcp.json
