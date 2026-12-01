@@ -21,6 +21,9 @@ namespace CircuitSimulator
 	// One path for every failure: a row in the Messages panel and "<what>: <first message>" in the window's status bar
 	// for kMessageTimeout. `showMessages` shows the Messages panel (after a failed sim.start and a Check with findings).
 	// Without an action hub (setActionHub) the command titles are the command ids.
+	// Diagnostics go to the Messages panel: Simulation > Check (erc.run) and a failed start show it; failed commands
+	// (ActionHub::commandFailed) and failed file workflows (FileWorkflow::failed, which also shows a message box) add
+	// rows, through one path (showFailure).
 	class CIRCUIT_SIMULATOR_API WindowFeedback
 	{
 		Q_DECLARE_TR_FUNCTIONS(CircuitSimulator::WindowFeedback)

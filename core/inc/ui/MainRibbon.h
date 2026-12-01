@@ -35,6 +35,23 @@ namespace CircuitSimulator
 	// The tabs "ribbon.tab.<name>" (file, home, insert, view, simulation, tools, block, symbol) and one button per
 	// command "ribbon.<command id>" (see MainWindow). Built once the hub has its actions and the window its shortcuts
 	// (build); the Theme group comes last in the View tab (addThemeGroup). The widgets are the window's children.
+	// The Insert tab starts with the group "Recently used": the buttons "ribbon.insert.recent.<1..6>"
+	// (ComponentBrowser::recentActions, hidden while unused); a theme switch draws the recent parts again. Next comes
+	// the group "Part" with dialog.newPart (T-119; only when the window has that command). The Insert tab's group
+	// "Block" has block.new and the three Port parts (their part actions "tool.place.<id>", in, out, bidirectional; not
+	// in a category group of their own); its group "Sheet" has sheet.add and the sheet format dropdown (SheetFormatBox,
+	// "ribbon.sheet.format", T-128). The File tab's group "Settings" has dialog.projectProperties,
+	// dialog.projectSettings and dialog.settings. The Home tab's group "Find" has view.find and view.commandPalette.
+	// In simulation mode (setSimulating) Home and Insert are hidden and the Simulation tab is current. The Simulation
+	// tab's Run group also has the speed menu button "ribbon.sim.speed" and a Recording group with
+	// "ribbon.sim.saveRecording", "ribbon.sim.replay" (Replay...) and "ribbon.dialog.saveTestScript" (Save as Test
+	// Script..., T-204; SimulationControls).
+	// Theme (T-050): the View tab's group "Theme" with the buttons "ribbon.view.theme.<system|light|dark>"; setTheme
+	// re-colours the ribbon tabs.
+	// Blocks (T-077, 06 section 2): the Block tab "ribbon.tab.block" is visible while the current view shows a block
+	// definition other than the root, in edit mode (updateBlockTab). Its group "Block" has dialog.blockAppearance, the
+	// Parameters button "ribbon.dialog.blockParameters" (T-078) and the Lock button "ribbon.block.lock" (T-085,
+	// WindowCommands).
 	class CIRCUIT_SIMULATOR_API MainRibbon
 	{
 		Q_DECLARE_TR_FUNCTIONS(CircuitSimulator::MainRibbon)

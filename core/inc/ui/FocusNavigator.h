@@ -28,6 +28,10 @@ namespace CircuitSimulator
 	// pane: to the widget there that had it last, else the current sheet view, the ribbon's tab bar or the pane's first
 	// focusable widget. Tab walks the focusable widgets of the shown panes in pane order. The frame "focusFrame", a
 	// direct child of the window, outlines the pane of the window's focus widget in the theme's selection colour.
+	// Keyboard-only operation (T-056, I9): the panes are, in this order, the ribbon, the component browser, the Project
+	// panel, the Pages panel, the sheet view, the Properties panel and the Phasors, Messages, Scope, Scripts and Tests
+	// panels (hidden panels are left out; MainWindow::panes). Item views in the panels leave Tab to this
+	// (PanelDocks::leaveItemViewsOnTab). The sheet view's keyboard cursor: SheetView.
 	class CIRCUIT_SIMULATOR_API FocusNavigator
 	{
 	public:

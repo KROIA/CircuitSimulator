@@ -33,6 +33,13 @@ namespace CircuitSimulator
 	// ProjectNavigator::addDock, tabbed with the browser). view.panel.<name> {visible?} shows, hides or toggles a dock.
 	// The construction has two steps: the constructor makes the library, properties and messages docks with the
 	// Properties and Messages panels; addHubPanels the panels that need the action hub.
+	// Component browser (T-127, replaces the Library panel of T-044): "dock.library" (title "Component Browser") holds
+	// the ComponentBrowser; view.searchParts (key /, WindowCommands) focuses its filter field. restoreLayout() also
+	// restores the browser's collapsed sections, which are saved with the layout
+	// (AppSettingsStore::componentBrowserCollapsed); a theme switch draws its part thumbnails again. The Project panel
+	// "dock.project" (T-074) is tabbed with the browser; view.panel.project {visible?} shows, hides or toggles it (View
+	// tab, Panels). The Pages panel (T-157) is docked on the left, a tab behind the browser (T-159), and shows in the
+	// default layout and in a layout saved before it existed.
 	class CIRCUIT_SIMULATOR_API PanelDocks : public QObject
 	{
 		Q_OBJECT

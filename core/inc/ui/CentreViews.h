@@ -31,6 +31,38 @@ namespace CircuitSimulator
 	// window: setCurrentView(addView(...))), the appearance editors and the other pages added with addCentreTab. The
 	// window follows through the signals, all emitted synchronously; it connects currentViewChanged and
 	// activePageChanged before the first addView. The late setters give it what the window makes later.
+	// Sheet tabs and split view (T-065, T-126; 06 section 1, 07 section 2): the centre is a CentreArea "centreArea"
+	// (below the find bar) of plain document tabs, no dock widgets: tab groups "tabGroup.<n>" in nested splitters, each
+	// tab a page, the sheet view "sheetView.<n>" itself. The current view (MainWindow::sheetView) is the focused one,
+	// else the one focused last (a click on its tab makes it current too). Each view keeps its own location, selection,
+	// tool and zoom; the current one writes the session's context (SheetView::setCurrent). Every view repaints on each
+	// published frame. view.split opens the current location in a new view in a new group right of the current view's
+	// group, view.splitDown below it (the new view becomes current); view.closeTab (Ctrl+F4) closes the current view
+	// and is disabled for the last one (the last tab has no close button either). The three are in the View tab's group
+	// "Window". A tab's context menu (CentreArea::createMenu) has Close, Close Others, Split Right and Split Down (a
+	// sheet view: a new view of its location; another page moves into the new group) and Move to Other Group. A group
+	// whose last tab closes goes, and its splitter collapses. When the session moves to another location
+	// (ProjectSession::locationChanged, or the context after a command such as undo or redo differs from the current
+	// view), the tab that shows it becomes current, else a new tab opens. file.open, file.new and file.close keep only
+	// the first view, on the new project's root. With MainWindow::restoreLayout() the open tabs are saved per project
+	// id (AppSettingsStore::openTabs) and restored when the project opens again. A tab below the root is titled with
+	// the short instance path, the block and the sheet ("A1/A3 Stage / Sheet 1"). Block navigation (breadcrumb, push in
+	// and pop out, view.up, view.down, view.back, view.forward) is per view: SheetView; a new project starts every
+	// view's history anew. A Messages row jumps through showLocation to the tab and instance path of its location
+	// (MessagesPanel::setLocator).
+	// Tab reuse (T-145): in edit mode a double click on a block instance, view.down into one and a breadcrumb click
+	// (SheetView::enterInstance, enterLevel) raise another tab that shows that block already (any of its sheets for an
+	// instance, the same sheet for a breadcrumb level; viewShowing) instead of moving the view; editing is per
+	// definition, so any instance path will do. Without such a tab the view moves itself as before. While simulating
+	// the view always moves itself: each instance has its own state, and a tab of the block may show another one.
+	// view.openInNewTab {instance?} (edit mode; "Open in New Tab", first in the sheet view's context menu of a block
+	// instance) opens the instance's block (its first sheet, at the instance's path) in a new tab of the current group,
+	// or raises the tab that shows the block already (viewShowing, any sheet); refused with edit.notBlock for no block
+	// instance of the current sheet and edit.locked for a locked block no tab shows.
+	// Appearance editors (T-077): openAppearanceEditor opens the AppearanceEditor of a block (dialog.blockAppearance,
+	// WindowCommands) as a centre tab (addCentreTab: the editor "appearanceEditor.<definition id without braces>" is
+	// the page, in the current view's group); an open one is raised. The editor tabs close with their definition, on
+	// file.open, file.new and file.close, and with their close button.
 	class CIRCUIT_SIMULATOR_API CentreViews : public QObject
 	{
 		Q_OBJECT

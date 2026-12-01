@@ -21,6 +21,20 @@ namespace CircuitSimulator
 	// among the actions (before SheetToolSet::installActions: move mode replaces paste), installEditActions() before
 	// SimulationControls, installViewActions() after the panels' actions and before the window takes the hub's actions
 	// as shortcuts.
+	// view.fit, view.zoomIn and view.zoomOut work on the current view. edit.nudgeLeft, edit.nudgeRight, edit.nudgeUp
+	// and edit.nudgeDown (Ctrl+arrows, T-056) move the selection by one grid step (edit.move, one undo step).
+	// dialog.settings opens the SettingsDialog, dialog.projectSettings the ProjectSettingsDialog (OK runs
+	// project.setSettings with the changed values, one undo step), help.about the AboutDialog.
+	// Find (T-087): view.find (Ctrl+F) opens the FindBar "findBar" above the sheet tabs. Command palette (T-207):
+	// view.commandPalette (Ctrl+Shift+P, rebindable) opens the CommandPalette "dialog.commandPalette" over the centre
+	// area.
+	// Blocks (T-077): block.new and block.fromSelection ask for the name first (BlockNameDialog "dialog.blockName",
+	// suggested "Block <n>"; Esc changes nothing); block.new then opens the new block, sheet.add the new sheet in the
+	// current view. dialog.blockAppearance {definition?} (default: the current block; refused for a part with
+	// edit.notBlock, for the root with edit.rootDefinition) opens the block's appearance editor (CentreViews). Lock
+	// (T-085): one toggle for the shown block, checked while it is locked; checking runs block.lock, unchecking
+	// block.unlock. A locked block's view stays open until it is left, its tabs are not restored; once left, the
+	// Project panel's context menu unlocks it (I-011).
 	class CIRCUIT_SIMULATOR_API WindowCommands : public QObject
 	{
 		Q_OBJECT

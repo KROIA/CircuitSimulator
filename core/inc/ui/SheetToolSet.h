@@ -28,6 +28,13 @@ namespace CircuitSimulator
 	// {definition}, tool.bind (B) {instance?}, tool.linkContacts {instance?}, insert.part (the component browser's name
 	// for tool.place) and the insert tools' commands (InsertTools::addCommands) set the tool of the current view. While
 	// simulating every view operates (OperateTool); back in edit mode they select again.
+	// tool.select is the select tool (T-041), tool.wire the wire tool (T-042), tool.place {definition} the place tool
+	// armed with a part, by id or English name (the action alone re-arms the last part), tool.bind {instance?} the bind
+	// tool armed with a coil or contact, default the only selected instance (enabled for one selected coil or contact,
+	// T-043). edit.unbind is enabled for a bound contact in the selection.
+	// Each part of the standard libraries has a window action (PlaceTool::createPartActions) "tool.place.<definition id
+	// without braces>"; the part shortcuts (1-0, G, E, T, Q, K, L, M, D) are window shortcuts of these actions. The
+	// parts have no ribbon buttons (T-127) except the three Port parts in the Insert tab's group "Block".
 	class CIRCUIT_SIMULATOR_API SheetToolSet
 	{
 	public:

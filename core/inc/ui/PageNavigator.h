@@ -24,6 +24,14 @@ namespace CircuitSimulator
 	// Made right after CentreViews and before its first view: it follows the views' tabs (Home and End on each new
 	// view, the page numbers) and clears the report view when its tab closes (CentreViews::pageClosing) or the project
 	// is replaced (CentreViews::resetting). Without a Pages panel (setPagesPanel) there are no pages.
+	// Pages (T-157): the Pages panel "dock.pages" (PagesPanel; view.panel.pages, View tab group Panels) lists the
+	// document's pages. showDocumentPage() opens a page: a sheet in the view that shows it already, else in the current
+	// sheet view (its history gets a step; fitted), a report page in the one report view "reportView" (ReportPageView,
+	// a centre tab titled like the page's row). The panel's row follows the active centre tab. view.previousPage
+	// (Ctrl+Page Up), view.nextPage (Ctrl+Page Down), view.firstPage (Home) and view.lastPage (End) open the page
+	// before, after, the first and the last (View tab group Pages: Previous and Next); each is disabled where it would
+	// not move. Home and End work only with the focus in a sheet view, the report view or the Pages panel (plain Page
+	// Up and Page Down stay view.up and view.down; in the report view they page).
 	class CIRCUIT_SIMULATOR_API PageNavigator : public QObject
 	{
 		Q_OBJECT
