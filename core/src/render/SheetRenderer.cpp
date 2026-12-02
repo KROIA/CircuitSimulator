@@ -7,10 +7,11 @@
 #include "model/Binding.h"
 #include "model/Designation.h"
 #include "model/Keys.h"
-#include "render/BusNets.h"
+#include "model/BusNets.h"
 #include "render/HitTest.h"
 #include "render/Overlays.h"
 #include "render/Probe.h"
+#include "render/WireStyles.h"
 #include "CrossReferenceLayout.h"
 #include "Geometry.h"
 #include "SymbolPainter.h"
@@ -1764,7 +1765,10 @@ namespace CircuitSimulator
 	double SheetRenderer::wireWidth(Id wire) const
 	{
 		const std::shared_ptr<const BusNets> nets = busNets(m_project, m_block);
-		return nets->isBusWire(wire) ? m_theme.busWidth : nets->isLogicWire(wire) ? kLogicWireScale * kLineWidth : kLineWidth;
+		if (nets->isBusWire(wire))
+			return m_theme.busWidth;
+		const auto logic = nets->logicWires.find(wire);
+		return logic != nets->logicWires.end() ? currentWireStyles().of(logic->second).width * kPixel : kLineWidth;
 	}
 
 	QString defaultLanguage()
@@ -1949,10 +1953,13 @@ namespace CircuitSimulator
 			}
 		}
 
-		// Layer 4: wires, coloured by the potential of their first point, a bus net's thick (T-081), and junction dots.
+		// Layer 4: wires, coloured by the potential of their first point, a bus net's thick (T-081), a logic net's in the
+		// style of its signal type (T-233: colour in edit mode, width and pattern always), and junction dots.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("wires", CS_COLOR_STAGE_2);
 		const std::shared_ptr<const BusNets> buses = busNets(m_project, m_block);
+		const WireStyles wireStyles = currentWireStyles();
 		std::vector<const Wire*> busWiresInView;	// in view; their junction dots are drawn scaled to the bus width
+		std::vector<std::pair<const Wire*, QColor>> typedWiresInView;	// edit mode: logic wires, their dots in the type's colour
 		for (const Wire& wire : sheet->wires())
 		{
 			if (wire.points.size() < 2 || !margin.intersects(boundsOf(wire.points).adjusted(0, 0, 0.001, 0.001)))
@@ -1963,9 +1970,21 @@ namespace CircuitSimulator
 			const bool bus = buses->isBusWire(wire.id());
 			if (bus)
 				busWiresInView.push_back(&wire);
-			const bool logic = !bus && buses->isLogicWire(wire.id());
-			stroked(painter, potentials.at(wire.points.front()), m_theme, [&painter, &line]() { painter.drawPolyline(line); },
-					bus ? m_theme.busWidth : logic ? kLogicWireScale * kLineWidth : kLineWidth);
+			Stroke stroke = potentials.at(wire.points.front());
+			double width = bus ? m_theme.busWidth : kLineWidth;
+			if (const auto logic = bus ? buses->logicWires.end() : buses->logicWires.find(wire.id()); logic != buses->logicWires.end())
+			{
+				const WireStyle& style = wireStyles.of(logic->second);
+				width = style.width * kPixel;
+				if (!stroke.dashed)	// Z keeps its own dashes
+					stroke.dashes = wireDashes(style.pattern);
+				if (!m_frame)
+				{
+					stroke.colour = wireColour(wireStyles, m_theme, logic->second);
+					typedWiresInView.emplace_back(&wire, stroke.colour);
+				}
+			}
+			stroked(painter, stroke, m_theme, [&painter, &line]() { painter.drawPolyline(line); }, width);
 			if (selected(wire.id()))
 			{
 				painter.setPen(QPen(m_theme.sel, bus ? m_theme.busWidth + kSelectedWire - kLineWidth : kSelectedWire, Qt::SolidLine, Qt::RoundCap,
@@ -1980,18 +1999,20 @@ namespace CircuitSimulator
 		// 4 px when that is larger), so it still stands out on the thick line.
 		CS_RENDER_PROFILING_NONSCOPED_BLOCK("junction dots", CS_COLOR_STAGE_2);
 		const std::shared_ptr<const std::vector<QPoint>> dots = junctionDots(m_project, m_block, m_sheet);
-		const auto onBus = [&busWiresInView](const QPoint& dot) {
-			for (const Wire* wire : busWiresInView)
-				for (std::size_t i = 1; i < wire->points.size(); ++i)
-				{
-					const QPoint a = wire->points[i - 1];
-					const QPoint b = wire->points[i];
-					const qint64 cross = qint64(b.x() - a.x()) * (dot.y() - a.y()) - qint64(b.y() - a.y()) * (dot.x() - a.x());
-					if (cross == 0 && dot.x() >= std::min(a.x(), b.x()) && dot.x() <= std::max(a.x(), b.x()) && dot.y() >= std::min(a.y(), b.y())
-						&& dot.y() <= std::max(a.y(), b.y()))
-						return true;
-				}
+		const auto onWire = [](const QPoint& dot, const Wire& wire) {
+			for (std::size_t i = 1; i < wire.points.size(); ++i)
+			{
+				const QPoint a = wire.points[i - 1];
+				const QPoint b = wire.points[i];
+				const qint64 cross = qint64(b.x() - a.x()) * (dot.y() - a.y()) - qint64(b.y() - a.y()) * (dot.x() - a.x());
+				if (cross == 0 && dot.x() >= std::min(a.x(), b.x()) && dot.x() <= std::max(a.x(), b.x()) && dot.y() >= std::min(a.y(), b.y())
+					&& dot.y() <= std::max(a.y(), b.y()))
+					return true;
+			}
 			return false;
+		};
+		const auto onBus = [&busWiresInView, &onWire](const QPoint& dot) {
+			return std::any_of(busWiresInView.begin(), busWiresInView.end(), [&](const Wire* wire) { return onWire(dot, *wire); });
 		};
 		// On a raster device they are copied from stamps (I-024, drawDotStamps()), the plain and the bus dots apart.
 		const double busRadius = std::max(kJunctionRadius, m_theme.busWidth);
@@ -2008,6 +2029,12 @@ namespace CircuitSimulator
 			QColor colour = style.colour;
 			if (style.alpha < 1.0)
 				colour.setAlphaF(float(colour.alphaF() * style.alpha));
+			for (const auto& [wire, typed] : typedWiresInView)	// edit mode: a dot on a logic wire in its type's colour
+				if (onWire(*it, *wire))
+				{
+					colour = typed;
+					break;
+				}
 			(busWiresInView.empty() || !onBus(*it) ? plainDots : busDots).push_back({ centre, colour.rgba() });
 		}
 		painter.setPen(Qt::NoPen);

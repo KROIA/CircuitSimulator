@@ -51,6 +51,10 @@ namespace CircuitSimulator
 	// label "settings.updates.status" (checking, up to date, version X available, the check failed). Check now runs
 	// UpdateNotice::checkNow with the repository in the field, whether the checkbox is on or not, and needs
 	// setUpdates(); without it the button is not there.
+	// Group Wire styles (T-233): per signal type <type> (bit, int, real) the colour field
+	// "settings.wireStyles.<type>.colour" ("#rrggbb"; empty = the theme's colour, shown as the placeholder) with the colour
+	// button "settings.wireStyles.<type>.colourButton" next to it: it shows the colour in effect (the field's, else the
+	// theme's) and opens a colour dialog that writes the chosen colour into the field.
 	// Key rows (T-153): the rows with a key field (Navigation, Shortcuts, Part shortcuts) and the mouse-button rows form
 	// a grid: the labels share one left-aligned column as wide as the widest of these labels, every key field is
 	// keyFieldWidth() wide (the mouse-button fields mouseFieldWidth()), followed by its clear and reset buttons; spare
@@ -93,6 +97,10 @@ namespace CircuitSimulator
 		// The Updates rows (T-223): object names, and Check now with its result label on the checkbox row.
 		void makeUpdateRow(QWidget* row, bool checkbox);
 		void nameUpdateField(QWidget* input);
+		// The wire colour rows (T-233): the colour button next to the field; the field's name, placeholder and the
+		// button's swatch, also after a reset replaced the field.
+		void makeColourRow(QWidget* row, const QString& type);
+		void nameColourField(QWidget* input);
 		bool captureEvent(QObject* field, QEvent* event);
 		// Key rows (T-153): the row joins the grid (label column, fixed field width, spare width at the end).
 		void makeKeyRow(QWidget* row, QWidget* input);

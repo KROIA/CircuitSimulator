@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CircuitSimulator_base.h"
+#include "render/WireStyles.h"
 #include <QByteArray>
 #include <QDateTime>
 #include <QJsonObject>
@@ -35,6 +36,10 @@ namespace CircuitSimulator
 	//                 dataFolder (the user's choice of the user data folder, T-147: empty = the default; passed to
 	//                 AppFolders::setUserDataChoice, where it comes before the portable `Data` folder and the registry)
 	//   appearance    theme (system | light | dark), uiScale (percent; QT_SCALE_FACTOR at the next start)
+	//   wireStyles    the styles of typed logic wires (T-233, D-072), per signal type bit, int and real: <type>.colour
+	//                 ("#rrggbb"; empty = the theme's colour of the type), <type>.width (pixels at 100 %, 0.5 to 6),
+	//                 <type>.pattern (solid | dash | dot | dashDot); applied to the renderer at once (setWireStyles in
+	//                 render/WireStyles.h) and announced by wireStylesChanged
 	//   language      language (de | en; at the next start)
 	//   navigation    the block navigation commands (T-094) view.up, view.down, view.back, view.forward: per command its
 	//                 key (key = command id; the command's shortcut, kept here instead of in shortcuts), a second key
@@ -120,6 +125,17 @@ namespace CircuitSimulator
 		int uiScalePercent() const;
 		// de | en
 		QString language() const;
+		// The styles of typed logic wires (T-233): an invalid colour = the theme's. A colour text that is not "#rrggbb" reads
+		// as the theme's, a width is limited to WireStyle::kMinWidth .. kMaxWidth, an unknown pattern reads as the
+		// default's. setWireStyles saves at once.
+		WireStyles wireStyles() const;
+		void setWireStyles(const WireStyles& styles);
+		// True when `setting` is the colour of a wire style (the settings dialog adds its colour button); its signal
+		// type (bit, int, real) in `type`.
+		bool isWireColourSetting(const QObject* setting, QString* type = nullptr) const;
+		// "#rrggbb" (any case): a colour the settings take.
+		static bool isColourText(const QString& text);
+
 		// The library folders (T-083), as entered; empty entries left out. setLibraryFolders saves at once.
 		QStringList libraryFolders() const;
 		void setLibraryFolders(const QStringList& folders);
@@ -212,6 +228,8 @@ namespace CircuitSimulator
 		void autosaveMinutesChanged(int minutes);
 		// system | light | dark; AppTheme applies it.
 		void themeChanged(const QString& theme);
+		// The wire styles changed (T-233); the renderer's (currentWireStyles()) are set already.
+		void wireStylesChanged();
 		void libraryFoldersChanged(const QStringList& folders);
 		void dataFolderChanged(const QString& folder);
 		void updateCheckChanged(bool enabled);
@@ -232,6 +250,8 @@ namespace CircuitSimulator
 		// default back, unless that clashes too. The file follows with the next save.
 		void resetClashingPartKeys();
 		void emitAll();
+		// Sets the renderer's wire styles from the settings and emits wireStylesChanged.
+		void applyWireStyles();
 		// Calls `changed` when the setting's value changes, except while loading, saving or switching.
 		void watch(AppSettings::ISetting* setting, std::function<void()> changed);
 		std::unique_ptr<Impl> m;

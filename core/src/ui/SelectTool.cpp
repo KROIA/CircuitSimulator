@@ -499,7 +499,7 @@ namespace CircuitSimulator
 				edited = moveElements(*m_scratchEdit, view.block(), ids, m_offset, m_detach) && !m_scratchEdit->outsideFrame() && turnScratch(view, existing());
 			}
 		}
-		const bool previewed = edited && !m_scratchEdit->outsideFrame();	// as the commit will check it (T-136)
+		const bool previewed = edited && !m_scratchEdit->outsideFrame() && !m_scratchEdit->logicTypeMismatch();	// as the commit will check it (T-136, T-233)
 		m_preview = previewed ? m_scratch->definition(view.block()) : nullptr;
 	}
 

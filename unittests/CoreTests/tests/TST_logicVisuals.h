@@ -153,8 +153,8 @@ private:
 	}
 
 	// While running, the wire of each net in the middle (x 16): 1 logicHigh, 0 logicLow, X warn, all solid; Z dashed in
-	// dead (along the wire both dead and background pixels); the width 0.7 of the electrical 0.1. In edit mode the wires
-	// are ink. Three themes.
+	// dead (along the wire both dead and background pixels); a bit wire 0.7 of the electrical 0.1, the integer wire 0.09
+	// (the wire styles of T-233). In edit mode the bit wires are in the theme's bit colour (T-233). Three themes.
 	TEST_FUNCTION(wireColoursAndWidth)
 	{
 		TEST_START;
@@ -177,7 +177,7 @@ private:
 		const Definition& root = *project.definition(project.root);
 		const Id sheet = root.sheets().front().id();
 		for (const Wire& wire : root.sheets().front().wires())
-			TEST_COMPARE_F(SheetRenderer(project, root, sheet, Theme::get(Theme::Kind::Dark)).wireWidth(wire.id()), 0.07, 1e-9);
+			TEST_COMPARE_F(SheetRenderer(project, root, sheet, Theme::get(Theme::Kind::Dark)).wireWidth(wire.id()), wire.points.front().y() == 50 ? 0.09 : 0.07, 1e-9);
 
 		const QRectF area(12, 8, 18, 34);
 		for (const Theme::Kind kind : { Theme::Kind::Dark, Theme::Kind::Light, Theme::Kind::Print })
@@ -191,7 +191,7 @@ private:
 			{
 				const QColor got = running.pixelColor(pixelOf(area, QPointF(16.01, y)));
 				TEST_ASSERT_M(similar(got, colour), name + " y " + std::to_string(int(y)) + ": " + got.name().toStdString() + ", want " + colour.name().toStdString());
-				TEST_ASSERT_M(similar(editing.pixelColor(pixelOf(area, QPointF(16.01, y))), theme.ink), name + " edit y " + std::to_string(int(y)));
+				TEST_ASSERT_M(similar(editing.pixelColor(pixelOf(area, QPointF(16.01, y))), theme.bitWire), name + " edit y " + std::to_string(int(y)));
 				// Solid: every pixel along the middle of the wire is the colour.
 				// (From x 15.5, right of the device tag, to x 24, left of a lit indicator's glow.)
 				std::string gaps;

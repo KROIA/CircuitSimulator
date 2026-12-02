@@ -290,6 +290,11 @@ namespace CircuitSimulator
 		};
 		connect(m_theme, &AppTheme::changed, this, apply);
 		apply(m_theme->kind());
+		// The wire styles of typed logic wires (T-233): the renderer has them already; the sheet views draw them anew.
+		connect(&AppSettingsStore::instance(), &AppSettingsStore::wireStylesChanged, this, [this]() {
+			for (SheetView* view : m_centreViews->views())
+				view->update();
+		});
 	}
 
 	void MainWindow::restoreLayout()

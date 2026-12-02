@@ -106,3 +106,4 @@
 #include "tests/TST_m6DoneWhen.h"
 #include "tests/TST_m6Acceptance.h"
 #include "tests/TST_appIcon.h"
+#include "tests/TST_wireStyles.h"

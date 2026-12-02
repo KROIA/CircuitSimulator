@@ -222,7 +222,7 @@ namespace CircuitSimulator
 			else if (m_valid && !m_offset.isNull())
 				m_valid = moveElements(*m_edit, m_block, existing(*m_scratch), m_offset);
 		}
-		m_valid = m_valid && !m_edit->outsideFrame();
+		m_valid = m_valid && !m_edit->outsideFrame() && !m_edit->logicTypeMismatch();	// as the commit will check it (T-136, T-233)
 		if (!m_valid)
 			return;
 		// The ghost: the block as edited, without the elements that stay as they were; definitions a paste embeds too.

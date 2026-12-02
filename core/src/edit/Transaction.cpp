@@ -2,6 +2,7 @@
 // @brief Snapshots, commit with the invariant check, roll back.
 #include "edit/Transaction.h"
 #include "model/SheetFormat.h"
+#include "model/BusNets.h"
 #include <algorithm>
 #include <set>
 
@@ -90,6 +91,31 @@ namespace CircuitSimulator
 				return std::make_pair(id, *first);
 			}
 			return std::nullopt;
+		}
+
+		// "K1:OUT", "#7:IN1" for an untagged instance (as compile's findings name a pin).
+		QString pinText(const Project& project, const Definition& block, const PinRef& ref)
+		{
+			const Instance* instance = block.instance(ref.instance);
+			if (!instance)
+				return QStringLiteral("#%1").arg(ref.instance);
+			const Device* device = instance->device() != 0 ? block.device(instance->device()) : nullptr;
+			QString pin = QString::number(ref.pin);
+			if (const Definition* definition = project.definitionOf(*instance))
+				for (const PinDecl& decl : pinsOf(project, *definition))
+					if (decl.id() == ref.pin)
+						pin = decl.name;
+			return (device && !device->tag.isEmpty() ? device->tag : QStringLiteral("#%1").arg(instance->id())) + QLatin1Char(':') + pin;
+		}
+
+		// The distinct signal types of a logic net, in net order.
+		QStringList typesOf(const BusNets::LogicNet& net)
+		{
+			QStringList types;
+			for (const auto& pin : net.pins)
+				if (!types.contains(pin.second))
+					types.append(pin.second);
+			return types;
 		}
 
 		// A sheet of an unknown kind (T-069) that `after` changed; 0 when none. Removing it is allowed.
@@ -206,6 +232,9 @@ namespace CircuitSimulator
 		// Page mode (T-136): nothing is placed or moved outside the frame's drawing area.
 		if (std::optional<Diagnostic> outside = outsideFrame())
 			result.errors.push_back(std::move(*outside));
+		// One signal type per logic net (T-233, D-072): no edit joins logic nets of different types.
+		if (std::optional<Diagnostic> mismatch = logicTypeMismatch())
+			result.errors.push_back(std::move(*mismatch));
 		// A sheet of an unknown kind is not editable (04 section 5): nothing may change it, nor add one.
 		for (const auto& [id, before] : m_before)
 		{
@@ -296,6 +325,66 @@ namespace CircuitSimulator
 					error.locations.push_back({ id, outside->first, {} });
 					return error;
 				}
+			}
+		}
+		return std::nullopt;
+	}
+
+	std::optional<Diagnostic> Transaction::logicTypeMismatch() const
+	{
+		CS_EDIT_PROFILING_FUNCTION(CS_COLOR_STAGE_2);
+		for (const auto& [id, before] : m_before)
+		{
+			const Definition* after = m_project.definition(id);
+			if (!after || after->kind() != Definition::Kind::Block || after->stamp() == before.stamp()
+				|| std::find(m_added.begin(), m_added.end(), id) != m_added.end())
+				continue;
+			const std::shared_ptr<const BusNets> nets = busNets(m_project, *after);
+			std::optional<std::map<PinRef, QStringList>> typesBefore;	// a pin -> the types of its logic net before
+			for (const BusNets::LogicNet& net : nets->logicNets)
+			{
+				const QStringList types = typesOf(net);
+				if (types.size() < 2)
+					continue;
+				if (!typesBefore)
+				{
+					typesBefore.emplace();
+					for (const BusNets::LogicNet& old : computeBusNets(m_project, before).logicNets)
+					{
+						const QStringList oldTypes = typesOf(old);
+						for (const auto& pin : old.pins)
+							typesBefore->emplace(pin.first, oldTypes);
+					}
+				}
+				const bool known = std::any_of(net.pins.begin(), net.pins.end(), [&](const std::pair<PinRef, QString>& pin) {
+					const auto found = typesBefore->find(pin.first);
+					return found != typesBefore->end()
+						&& std::all_of(types.begin(), types.end(), [&found](const QString& type) { return found->second.contains(type); });
+				});
+				if (known)
+					continue;	// a mixed net of an older file, no new type joined it
+				// Named: a pin of the net with the most types before (a mixed net of an older file: one of its pins) and a
+				// pin of a type that net did not carry.
+				const auto typesOfPin = [&](const std::pair<PinRef, QString>& pin) {
+					const auto found = typesBefore->find(pin.first);
+					return found != typesBefore->end() && !found->second.isEmpty() ? found->second : QStringList{ pin.second };
+				};
+				auto first = net.pins.begin();
+				for (auto pin = net.pins.begin(); pin != net.pins.end(); ++pin)
+					if (typesOfPin(*pin).size() > typesOfPin(*first).size())
+						first = pin;
+				const QStringList established = typesOfPin(*first);
+				auto other = std::find_if(net.pins.begin(), net.pins.end(),
+										  [&established](const std::pair<PinRef, QString>& pin) { return !established.contains(pin.second); });
+				if (other == net.pins.end())
+					other = std::find_if(net.pins.begin(), net.pins.end(), [&first](const std::pair<PinRef, QString>& pin) { return pin.second != first->second; });
+				Diagnostic error;
+				error.code = QStringLiteral("edit.logicTypeMismatch");
+				error.source = Diagnostic::Source::Edit;
+				error.arguments = { pinText(m_project, *after, first->first), first->second, pinText(m_project, *after, other->first), other->second };
+				error.locations.push_back({ id, first->first.instance, {} });
+				error.locations.push_back({ id, other->first.instance, {} });
+				return error;
 			}
 		}
 		return std::nullopt;

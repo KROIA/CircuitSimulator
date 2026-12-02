@@ -58,6 +58,34 @@
 <context>
     <name>CircuitSimulator::AppSettingsStore</name>
     <message>
+        <source>Solid</source>
+        <translation>Durchgezogen</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation>Gestrichelt</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation>Gepunktet</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation>Strichpunktiert</translation>
+    </message>
+    <message>
+        <source>%1: colour (#rrggbb; empty = the theme&apos;s colour)</source>
+        <translation>%1: Farbe (#rrggbb; leer = Farbe des Farbschemas)</translation>
+    </message>
+    <message>
+        <source>%1: line width in pixels at 100 %</source>
+        <translation>%1: Linienbreite in Pixeln bei 100 %</translation>
+    </message>
+    <message>
+        <source>%1: line pattern</source>
+        <translation>%1: Linienmuster</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>System</translation>
     </message>
@@ -76,6 +104,10 @@
     <message>
         <source>Appearance</source>
         <translation>Darstellung</translation>
+    </message>
+    <message>
+        <source>Wire styles</source>
+        <translation>Leitungsstile</translation>
     </message>
     <message>
         <source>Language</source>
@@ -138,6 +170,18 @@
         <translation>GitHub-Repository der Releases (Besitzer/Name)</translation>
     </message>
     <message>
+        <source>Bit signals</source>
+        <translation>Bit-Signale</translation>
+    </message>
+    <message>
+        <source>Integer signals</source>
+        <translation>Ganzzahl-Signale</translation>
+    </message>
+    <message>
+        <source>Real signals</source>
+        <translation>Gleitkommazahl-Signale</translation>
+    </message>
+    <message>
         <source>The number of undo steps must be between 0 and %1.</source>
         <translation>Die Anzahl der Rückgängig-Schritte muss zwischen 0 und %1 liegen.</translation>
     </message>
@@ -152,6 +196,14 @@
     <message>
         <source>The repository must be given as owner/name, such as %1.</source>
         <translation>Das Repository muss als Besitzer/Name angegeben werden, zum Beispiel %1.</translation>
+    </message>
+    <message>
+        <source>A wire colour must be given as #rrggbb, such as #1a73e8, or left empty for the theme&apos;s colour.</source>
+        <translation>Eine Leitungsfarbe ist als #rrggbb anzugeben, etwa #1a73e8, oder leer zu lassen für die Farbe des Farbschemas.</translation>
+    </message>
+    <message>
+        <source>A wire width must be between %1 and %2 pixels.</source>
+        <translation>Eine Leitungsbreite muss zwischen %1 und %2 Pixeln liegen.</translation>
     </message>
     <message>
         <source>%1 (%2)</source>
@@ -1684,6 +1736,10 @@
     <message>
         <source>The last sheet of a block cannot be deleted.</source>
         <translation>Das letzte Blatt eines Blocks kann nicht gelöscht werden.</translation>
+    </message>
+    <message>
+        <source>This would join logic signals of different types on one net: %1 (%2) and %3 (%4).</source>
+        <translation>Damit kämen Logiksignale unterschiedlicher Signaltypen an ein Netz: %1 (%2) und %3 (%4).</translation>
     </message>
     <message>
         <source>%1 cannot be changed on the instance.</source>
@@ -4038,6 +4094,22 @@
     <message>
         <source>The GitHub repository whose latest release the update check looks at, as owner/name. Empty: %1.</source>
         <translation>Das GitHub-Repository, dessen neuestes Release die Prüfung ansieht, als Besitzer/Name. Leer: %1.</translation>
+    </message>
+    <message>
+        <source>Choose the colour</source>
+        <translation>Farbe wählen</translation>
+    </message>
+    <message>
+        <source>Wire Colour</source>
+        <translation>Leitungsfarbe</translation>
+    </message>
+    <message>
+        <source>Theme colour (%1)</source>
+        <translation>Farbe des Farbschemas (%1)</translation>
+    </message>
+    <message>
+        <source>The colour of the wires of this signal type in edit mode, as #rrggbb. Empty: the theme&apos;s colour. While simulating the wires show their live values.</source>
+        <translation>Die Farbe der Leitungen dieses Signaltyps im Bearbeitungsmodus, als #rrggbb. Leer: die Farbe des Farbschemas. Während der Simulation zeigen die Leitungen ihre aktuellen Werte.</translation>
     </message>
     <message>
         <source>The folder of your projects: the Open and Save dialogs start there while no project file is open, and File &gt; Open Example lists the projects in its Examples subfolder. Empty: the default shown in grey. Changing it does not move any file.</source>

@@ -84,7 +84,8 @@ namespace CircuitSimulator
 		// Checks the hard invariants that the model cannot check on its own (a definition never contains itself:
 		// edit.recursiveDefinition; a sheet of an unknown kind is not changed: edit.unsupportedSheet, T-069; the content
 		// of a library definition (Definition::readOnly) is not changed unless its origin changes with it:
-		// edit.readOnlyDefinition with its id, English name and library name, T-082).
+		// edit.readOnlyDefinition with its id, English name and library name, T-082; the frame rule, outsideFrame();
+		// the logic type rule, logicTypeMismatch(), T-233).
 		// A read-only block gets no automatic port placements written (it keeps the library's).
 		// A violation rolls back and returns the errors; otherwise returns the before/after pair of every touched definition
 		// and the added and removed definitions, properties, settings and bus types. A touched definition that did not change gets
@@ -104,6 +105,18 @@ namespace CircuitSimulator
 		// the first point outside), located at the block, the sheet and the element; nullopt when the rule holds.
 		// Interactive tools call it on their preview edits.
 		std::optional<Diagnostic> outsideFrame() const;
+		// The logic type rule (T-233, D-072), also a hard invariant of commit: an edit may not join logic nets of different
+		// signal types. A logic net's type is the signal type of its first typed pin (BusNets::logicNets; untyped while
+		// it has no pin), so the rule looks at every logic net of a block the transaction changed that has pins of two or
+		// more types. Such a net is refused unless one of its pins was, before the transaction, on a net that carried all
+		// those types already (a mixed net of an older file loads, stays and may be edited as long as no new type joins
+		// it; compile still reports it, compile.logicTypeMismatch). Every edit is checked the same way: addWire, place,
+		// move, rotate, mirror, paste, labels and their names, contact and gate input counts, a port's signal type.
+		// Added definitions and global potentials (joined in compile) are not checked. Returns edit.logicTypeMismatch
+		// (pin, its type, pin, its type: "K1:OUT", "int", "K2:IN1", "bit"; a pin of an untagged instance "#<id>:<pin>"),
+		// located at the block and the two instances; nullopt when the rule holds. Interactive tools call it on their
+		// preview edits (the wire tool's refusal ring).
+		std::optional<Diagnostic> logicTypeMismatch() const;
 
 		// Why an operation refused: it records the reason (an Edit error, e.g. edit.wireTooShort) and returns 0 / false.
 		// Kept until the next refusal; nullopt when no operation gave a reason.

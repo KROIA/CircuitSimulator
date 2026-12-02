@@ -15,9 +15,31 @@ Logic parts are wired like other parts. A logic wire carries a bit, an integer o
 
 Docs site: *Reference → Logic parts*; *Tutorials → Logic circuits*.
 
+## Signal types on wires
+
+A logic wire takes the signal type of the first logic pin it connects to: bit, integer or real. A wire that touches no logic pin yet has no type. Each type has its own line style, so you can tell the nets apart while you edit:
+
+| Type | Default line | Default colour (light / dark theme) |
+|---|---|---|
+| Bit | solid, 1.4 px | teal / cyan |
+| Integer | dashed, 1.8 px | dark orange / orange |
+| Real | dash-dot, 1.8 px | violet / light violet |
+
+CircuitSim refuses an edit that would join logic nets of different types, and the Messages panel names the two pins and their types. This holds for drawing a wire, placing, moving and pasting parts, net names and potentials, and changing the number of contacts. While you draw a wire, the preview has the style of the start pin's type; over a pin of another type the connection ring turns into a crossed-out ring in the warning colour. A click there is refused; the wire stays open, so you can draw on or press Esc.
+
+Projects saved by older versions may contain a net that already mixes types. They still open. You can edit such a net, but you cannot add a pin of a further type to it. The compile check still reports the mixed net.
+
+To change the colour, width or line pattern of a type, open **File → Settings → Settings**, group **Wire styles**. Each type has three rows:
+
+- **colour**: `#rrggbb`, or empty for the theme's colour (shown in grey). The button next to the field opens a colour picker.
+- **line width** in pixels at 100 % zoom, 0.5 to 6.
+- **line pattern**: Solid, Dashed, Dotted or Dash-dot.
+
+Changes show at once on every open sheet.
+
 ## Values and colours
 
-While the simulation runs, logic wires show their value by colour: green for 1, blue for 0, purple for numbers, orange for X (undefined) and grey for Z (open). The **Legend** on the Simulation tab explains the colours. A numeric display shows an integer or real value.
+While the simulation runs, logic wires show their value by colour: green for 1, blue for 0, purple for numbers, orange for X (undefined) and grey for Z (open). The width and line pattern of the signal type stay; a Z wire is drawn dashed in grey. The **Legend** on the Simulation tab explains the colours. A numeric display shows an integer or real value.
 
 X comes, for example, from a division by zero or from two outputs that drive one wire with different values. The Messages panel names the cause.
 

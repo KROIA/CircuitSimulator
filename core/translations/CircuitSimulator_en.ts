@@ -58,6 +58,34 @@
 <context>
     <name>CircuitSimulator::AppSettingsStore</name>
     <message>
+        <source>Solid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: colour (#rrggbb; empty = the theme&apos;s colour)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: line width in pixels at 100 %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: line pattern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>System</source>
         <translation type="unfinished"></translation>
     </message>
@@ -75,6 +103,10 @@
     </message>
     <message>
         <source>Appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire styles</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -138,6 +170,18 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Bit signals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Integer signals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Real signals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The number of undo steps must be between 0 and %1.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -151,6 +195,14 @@
     </message>
     <message>
         <source>The repository must be given as owner/name, such as %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A wire colour must be given as #rrggbb, such as #1a73e8, or left empty for the theme&apos;s colour.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A wire width must be between %1 and %2 pixels.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1683,6 +1735,10 @@
     </message>
     <message>
         <source>The last sheet of a block cannot be deleted.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This would join logic signals of different types on one net: %1 (%2) and %3 (%4).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4037,6 +4093,22 @@
     </message>
     <message>
         <source>The GitHub repository whose latest release the update check looks at, as owner/name. Empty: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire Colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Theme colour (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The colour of the wires of this signal type in edit mode, as #rrggbb. Empty: the theme&apos;s colour. While simulating the wires show their live values.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

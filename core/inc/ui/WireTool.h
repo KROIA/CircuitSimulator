@@ -3,11 +3,14 @@
 // orthogonal chain that the tool keeps until it is finished, then one edit.addWire (one undo step per chain).
 #pragma once
 
+#include "edit/Transaction.h"
 #include "ui/ActionHub.h"
 #include "ui/SheetTool.h"
 #include <QList>
 #include <QPoint>
+#include <memory>
 #include <optional>
+#include <tuple>
 
 namespace CircuitSimulator
 {
@@ -27,6 +30,11 @@ namespace CircuitSimulator
 	//   `/` switches it, and the switched posture holds until the next point.
 	// - The preview is the chain so far (solid) and the elbow to the mouse (dashed), with a ring at the snapped mouse
 	//   point; where a click would connect, the ring is drawn bold with a dot inside (the connect ring).
+	// - Typed logic wires (T-233, D-072): a chain that starts on a logic net (a pin, wire or label of it) is previewed in
+	//   the style of that net's signal type (startType(); colour, width and pattern of currentWireStyles()), the elbow
+	//   to the mouse fainter. Where a click would connect nets of different signal types, the connect ring shows the
+	//   refusal instead (warn colour, struck through; mouseRefused()): the tool tries the chain on a copy of the project
+	//   and asks Transaction::logicTypeMismatch(), the check that refuses the commit.
 	// Commands go through the action hub, so a refused chain reaches ActionHub::commandFailed and stays open.
 	class CIRCUIT_SIMULATOR_API WireTool : public SheetTool
 	{
@@ -34,6 +42,7 @@ namespace CircuitSimulator
 		static constexpr double kPinSnapPixels = 8;
 
 		explicit WireTool(ActionHub& hub);
+		~WireTool() override;
 
 		void activate(SheetView& view) override;
 		void deactivate(SheetView& view) override;
@@ -69,6 +78,14 @@ namespace CircuitSimulator
 		// The snapped mouse point and whether a click there would connect (the connect ring).
 		std::optional<QPoint> mousePoint() const { return m_mouse; }
 		bool mouseConnects() const { return m_connects; }
+		// A click at the mouse point would connect nets of different signal types (T-233): refused, the ring shows it.
+		bool mouseRefused() const { return m_refused; }
+		// The signal type of the logic net the open chain starts on (bit, int, real); empty when none is open or it
+		// starts on no logic net.
+		const QString& startType() const { return m_startType; }
+		// The signal type of the logic net at `grid` on the shown sheet (a pin, a label point or a wire point there);
+		// empty when there is none.
+		static QString logicTypeAt(const SheetView& view, const QPoint& grid);
 
 	private:
 		enum class Posture
@@ -88,11 +105,20 @@ namespace CircuitSimulator
 		// `point` lies on the open chain (a point or inside one of its pieces).
 		bool onChain(const QPoint& point) const;
 		bool active() const;
+		// The chain plus the elbow to `point` would join logic nets of different types (tried on m_scratch).
+		bool wouldMismatch(const SheetView& view, const QPoint& point);
 
 		ActionHub& m_hub;
 		QList<QPoint> m_chain;
 		Posture m_posture = Posture::Undecided;
 		std::optional<QPoint> m_mouse;	// snapped; none until the mouse moved over the view
 		bool m_connects = false;		// a click at m_mouse would connect
+		bool m_refused = false;			// ... and the commit would refuse it (edit.logicTypeMismatch)
+		QString m_startType;			// the signal type at the chain's first point
+		// A copy of the project the chain is tried on (T-233), made when needed and again after the shown block changed.
+		std::unique_ptr<Project> m_scratch;
+		std::unique_ptr<Transaction> m_scratchEdit;
+		quint64 m_scratchStamp = 0;
+		std::optional<std::tuple<QPoint, qsizetype, bool>> m_tried;	// the mouse point, chain size and posture last tried
 	};
 }

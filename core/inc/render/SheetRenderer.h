@@ -134,7 +134,8 @@ namespace CircuitSimulator
 		void paintDynamic(QPainter& painter, const QRectF& visible) const;
 
 		// The line width `wire` is drawn with (grid units): the theme's busWidth on a bus net (busNets()), else the
-		// wire width (2 px). Tests and tools read it instead of pixels.
+		// wire width (2 px); on a logic net the width of its signal type's style (currentWireStyles(), T-233). Tests and
+		// tools read it instead of pixels.
 		double wireWidth(Id wire) const;
 
 	private:

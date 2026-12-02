@@ -43,6 +43,9 @@ namespace CircuitSimulator
 			t.logicHigh = QColor(0x69db7c);
 			t.logicLow = QColor(0x1098ad);
 			t.logicData = QColor(0xda77f2);
+			t.bitWire = QColor(0x66d9e8);
+			t.intWire = QColor(0xffa94d);
+			t.realWire = QColor(0xb197fc);
 			t.busWidth = 6.0 / 20;	// 6 px at 20 px per grid, three wires wide
 			return t;
 		}
@@ -76,6 +79,9 @@ namespace CircuitSimulator
 			t.logicHigh = QColor(0x2b8a3e);
 			t.logicLow = QColor(0x1864ab);
 			t.logicData = QColor(0x9c36b5);
+			t.bitWire = QColor(0x0b7285);
+			t.intWire = QColor(0xc2410c);
+			t.realWire = QColor(0x6741d9);
 			t.busWidth = 6.0 / 20;
 			return t;
 		}

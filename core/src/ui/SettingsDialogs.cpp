@@ -10,6 +10,7 @@
 #include "ScriptEngine.h"
 #include "ScriptsWidget.h"
 #include <QCheckBox>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -23,6 +24,8 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMouseEvent>
+#include <QPainter>
+#include <QPixmap>
 #include <QPushButton>
 #include <QKeySequenceEdit>
 #include <QScrollArea>
@@ -48,6 +51,28 @@ namespace CircuitSimulator
 		const char* const kKeyFieldProperty = "keyFieldInput";
 		// On an Updates row's input widget (T-223): "enabled" or "repository", its field's object name after a reset.
 		const char* const kUpdateFieldProperty = "updateFieldInput";
+		// On a wire colour row's input widget (T-233): the signal type, its field's object name after a reset.
+		const char* const kColourFieldProperty = "wireColourInput";
+		// On a wire colour field: its swatch follows the text (connected once).
+		const char* const kColourWatchedProperty = "wireColourWatched";
+
+		// The sheet theme the dialog's palette shows (light or dark): the default wire colours of the swatch.
+		Theme::Kind paletteTheme(const QWidget& widget)
+		{
+			return widget.palette().color(QPalette::Window).lightness() < 128 ? Theme::Kind::Dark : Theme::Kind::Light;
+		}
+
+		// A swatch of `colour` for the colour button.
+		QIcon swatch(const QColor& colour, const QColor& frame)
+		{
+			QPixmap pixmap(16, 16);
+			pixmap.fill(Qt::transparent);
+			QPainter painter(&pixmap);
+			painter.setPen(frame);
+			painter.setBrush(colour);
+			painter.drawRect(QRect(0, 0, 15, 15));
+			return QIcon(pixmap);
+		}
 
 		// A line edit's own width around `text` pixels of text: frame, the text margins and the cursor.
 		int lineEditWidth(const QWidget& field, int text)
@@ -154,6 +179,8 @@ namespace CircuitSimulator
 		}
 		if (watched->property(kUpdateFieldProperty).isValid() && event->type() == QEvent::ChildPolished)
 			nameUpdateField(static_cast<QWidget*>(watched));	// a reset replaced the field
+		if (watched->property(kColourFieldProperty).isValid() && event->type() == QEvent::ChildPolished)
+			nameColourField(static_cast<QWidget*>(watched));	// a reset replaced the field
 		if (watched->property(kKeyFieldProperty).isValid() && event->type() == QEvent::ChildPolished)
 			sizeKeyField(static_cast<QWidget*>(watched));	// a reset replaced the field
 		return QDialog::eventFilter(watched, event);
@@ -220,6 +247,12 @@ namespace CircuitSimulator
 		if (setting && AppSettingsStore::instance().isDataFolderSetting(setting->getSetting()))
 		{
 			makeDataFolderRow(setting);
+			return;
+		}
+		QString wireType;
+		if (setting && AppSettingsStore::instance().isWireColourSetting(setting->getSetting(), &wireType))
+		{
+			makeColourRow(setting, wireType);
 			return;
 		}
 		if (setting && (AppSettingsStore::instance().isUpdateCheckSetting(setting->getSetting())
@@ -342,6 +375,58 @@ namespace CircuitSimulator
 			field->setPlaceholderText(UpdateCheck::defaultRepository());
 			field->setToolTip(tr("The GitHub repository whose latest release the update check looks at, as owner/name. Empty: %1.")
 								  .arg(UpdateCheck::defaultRepository()));
+		}
+	}
+
+	void SettingsDialog::makeColourRow(QWidget* row, const QString& type)
+	{
+		AppSettings::UI::DynamicInputWidget* input = row->findChild<AppSettings::UI::DynamicInputWidget*>();
+		QHBoxLayout* layout = qobject_cast<QHBoxLayout*>(row->layout());
+		if (!input || !layout || input->property(kColourFieldProperty).isValid())
+			return;
+		input->setProperty(kColourFieldProperty, type);
+		input->installEventFilter(this);
+		QToolButton* button = new QToolButton(row);
+		button->setObjectName(QStringLiteral("settings.wireStyles.%1.colourButton").arg(type));
+		button->setToolTip(tr("Choose the colour"));
+		layout->insertWidget(layout->indexOf(input) + 1, button);
+		connect(button, &QToolButton::clicked, this, [this, input, type]() {
+			QLineEdit* field = input->findChild<QLineEdit*>();
+			if (!field)
+				return;
+			const QString text = field->text().trimmed();
+			const QColor current = AppSettingsStore::isColourText(text) ? QColor(text) : themeWireColour(Theme::get(paletteTheme(*this)), type);
+			const QColor chosen = QColorDialog::getColor(current, this, tr("Wire Colour"));
+			if (chosen.isValid())
+				field->setText(chosen.name(QColor::HexRgb));
+		});
+		nameColourField(input);
+	}
+
+	void SettingsDialog::nameColourField(QWidget* input)
+	{
+		const QString type = input->property(kColourFieldProperty).toString();
+		QLineEdit* field = input->findChild<QLineEdit*>();
+		QWidget* row = input->parentWidget();
+		QToolButton* button = row ? row->findChild<QToolButton*>(QStringLiteral("settings.wireStyles.%1.colourButton").arg(type)) : nullptr;
+		if (!field || !button)
+			return;
+		const QColor fallback = themeWireColour(Theme::get(paletteTheme(*this)), type);
+		field->setObjectName(QStringLiteral("settings.wireStyles.%1.colour").arg(type));
+		field->setPlaceholderText(tr("Theme colour (%1)").arg(fallback.name(QColor::HexRgb)));
+		field->setToolTip(tr("The colour of the wires of this signal type in edit mode, as #rrggbb. Empty: the theme's colour. "
+							 "While simulating the wires show their live values."));
+		const auto show = [button, field, fallback]() {
+			const QString text = field->text().trimmed();
+			const QColor colour = AppSettingsStore::isColourText(text) ? QColor(text) : fallback;
+			button->setIcon(swatch(colour, button->palette().color(QPalette::WindowText)));
+			button->setProperty("shownColour", colour.name(QColor::HexRgb));
+		};
+		show();
+		if (!field->property(kColourWatchedProperty).isValid())
+		{
+			field->setProperty(kColourWatchedProperty, true);
+			connect(field, &QLineEdit::textChanged, button, show);
 		}
 	}
 

@@ -5,6 +5,7 @@
 #include "commands/CommandRegistry.h"
 #include "file/AppFolders.h"
 #include "file/UpdateCheck.h"
+#include "model/Keys.h"
 #include "AppSettings.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -14,6 +15,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QRegularExpression>
 #include <QSignalBlocker>
 #include <algorithm>
 #include <map>
@@ -83,6 +85,48 @@ namespace CircuitSimulator
 		{
 			return setting.getValue().value<AS::Selection>();
 		}
+
+		// The line patterns of a wire style (T-233): stored as wirePatternName().
+		const std::vector<WirePattern>& wirePatterns()
+		{
+			static const std::vector<WirePattern> patterns = { WirePattern::Solid, WirePattern::Dash, WirePattern::Dot, WirePattern::DashDot };
+			return patterns;
+		}
+
+		QStringList wirePatternValues()
+		{
+			QStringList values;
+			for (const WirePattern pattern : wirePatterns())
+				values.append(wirePatternName(pattern));
+			return values;
+		}
+
+		QStringList wirePatternLabels()
+		{
+			return { AppSettingsStore::tr("Solid"), AppSettingsStore::tr("Dashed"), AppSettingsStore::tr("Dotted"), AppSettingsStore::tr("Dash-dot") };
+		}
+
+		// The three settings of one signal type's wire style (T-233), keyed <type>.colour, .width and .pattern.
+		struct WireStyleSettings
+		{
+			WireStyleSettings(const QString& type, const QString& title, const WireStyle& defaults)
+				: type(type)
+				, colour(AppSettingsStore::tr("%1: colour (#rrggbb; empty = the theme's colour)").arg(title), QString())
+				, width(AppSettingsStore::tr("%1: line width in pixels at 100 %").arg(title), defaults.width)
+				, pattern(AppSettingsStore::tr("%1: line pattern").arg(title),
+						  selection(wirePatternValues(), wirePatternLabels(),
+									int(std::find(wirePatterns().begin(), wirePatterns().end(), defaults.pattern) - wirePatterns().begin())))
+			{
+				colour.setKey(type + QStringLiteral(".colour"));
+				width.setKey(type + QStringLiteral(".width"));
+				pattern.setKey(type + QStringLiteral(".pattern"));
+			}
+
+			QString type;
+			AS::Setting colour;
+			AS::Setting width;
+			AS::Setting pattern;
+		};
 
 		// The navigation commands (T-094) and their defaults. The titles are the registry's (context "Commands").
 		struct NavigationDefault
@@ -160,6 +204,7 @@ namespace CircuitSimulator
 		{
 			settings.add(general);
 			settings.add(appearance);
+			settings.add(wireStyles);
 			settings.add(language);
 			settings.add(navigation);
 			settings.add(shortcuts);
@@ -176,6 +221,12 @@ namespace CircuitSimulator
 			general.add(dataFolder);
 			appearance.add(theme);
 			appearance.add(uiScale);
+			for (WireStyleSettings* style : wireStyleSettings())
+			{
+				wireStyles.add(style->colour);
+				wireStyles.add(style->width);
+				wireStyles.add(style->pattern);
+			}
 			language.add(languageChoice);
 			libraries.add(libraryFolders);
 			window.add(geometry);
@@ -189,6 +240,7 @@ namespace CircuitSimulator
 
 			general.setKey(QStringLiteral("general"));
 			appearance.setKey(QStringLiteral("appearance"));
+			wireStyles.setKey(QStringLiteral("wireStyles"));
 			language.setKey(QStringLiteral("language"));
 			navigation.setKey(QStringLiteral("navigation"));
 			shortcuts.setKey(QStringLiteral("shortcuts"));
@@ -227,11 +279,14 @@ namespace CircuitSimulator
 		static QStringList scaleLabels() { return { "100 %", "125 %", "150 %", "175 %", "200 %" }; }
 		static int systemLanguageIndex() { return QLocale::system().language() == QLocale::German ? 0 : 1; }
 
+		std::vector<WireStyleSettings*> wireStyleSettings() { return { &bitStyle, &intStyle, &realStyle }; }
+
 		File settings;
 		File recent;
 		// Constructed in the order the dialog shows them (each one adds itself to the root groups).
 		Group general{ AppSettingsStore::tr("General") };
 		Group appearance{ AppSettingsStore::tr("Appearance") };
+		Group wireStyles{ AppSettingsStore::tr("Wire styles") };	// T-233
 		Group language{ AppSettingsStore::tr("Language") };
 		Group navigation{ AppSettingsStore::tr("Navigation") };
 		Group shortcuts{ AppSettingsStore::tr("Shortcuts") };
@@ -263,6 +318,10 @@ namespace CircuitSimulator
 		AS::Setting updateCheck{ AppSettingsStore::tr("Check for updates once a day"), true };
 		AS::Setting updateRepository{ AppSettingsStore::tr("GitHub repository of the releases (owner/name)"), UpdateCheck::defaultRepository() };
 		AS::Setting updateLastCheck{ QStringLiteral("lastCheck"), QString() };	// ISO 8601, UTC; empty = never
+		// T-233: the wire styles per signal type.
+		WireStyleSettings bitStyle{ Keys::kBit, AppSettingsStore::tr("Bit signals"), defaultWireStyles().bit };
+		WireStyleSettings intStyle{ Keys::kInt, AppSettingsStore::tr("Integer signals"), defaultWireStyles().integer };
+		WireStyleSettings realStyle{ Keys::kReal, AppSettingsStore::tr("Real signals"), defaultWireStyles().real };
 
 		std::map<QString, Shortcut> commands;
 		std::map<QUuid, Shortcut> partShortcuts;
@@ -302,6 +361,7 @@ namespace CircuitSimulator
 		store->m->recent.setPath(store->m_directory);
 		store->m_busy = true;
 		for (AS::SettingsGroup* group : { static_cast<AS::SettingsGroup*>(&store->m->general), static_cast<AS::SettingsGroup*>(&store->m->appearance),
+										   static_cast<AS::SettingsGroup*>(&store->m->wireStyles),
 										   static_cast<AS::SettingsGroup*>(&store->m->language), static_cast<AS::SettingsGroup*>(&store->m->navigation),
 										   static_cast<AS::SettingsGroup*>(&store->m->shortcuts),
 										   static_cast<AS::SettingsGroup*>(&store->m->parts), static_cast<AS::SettingsGroup*>(&store->m->libraries),
@@ -353,6 +413,18 @@ namespace CircuitSimulator
 				return tr("The repository must be given as owner/name, such as %1.").arg(UpdateCheck::defaultRepository());
 			return QString();
 		});
+		m->wireStyles.setValidator([this](const AS::SettingsGroup&) -> QString {
+			for (const WireStyleSettings* style : m->wireStyleSettings())
+			{
+				const QString colour = style->colour.getValue().toString().trimmed();
+				if (!colour.isEmpty() && !isColourText(colour))
+					return tr("A wire colour must be given as #rrggbb, such as #1a73e8, or left empty for the theme's colour.");
+				const double width = style->width.getValue().toDouble();
+				if (width < WireStyle::kMinWidth || width > WireStyle::kMaxWidth)
+					return tr("A wire width must be between %1 and %2 pixels.").arg(WireStyle::kMinWidth).arg(WireStyle::kMaxWidth);
+			}
+			return QString();
+		});
 		m->shortcuts.setValidator([this](const AS::SettingsGroup&) { return findClash(); });
 		m->navigation.setValidator([this](const AS::SettingsGroup&) { return findClash(); });
 		addNavigation();
@@ -360,6 +432,10 @@ namespace CircuitSimulator
 		watch(&m->undoLimit, [this]() { emit undoLimitChanged(undoLimit()); });
 		watch(&m->autosave, [this]() { emit autosaveMinutesChanged(autosaveMinutes()); });
 		watch(&m->theme, [this]() { emit themeChanged(theme()); });
+		for (WireStyleSettings* style : m->wireStyleSettings())
+			for (AS::ISetting* setting : { static_cast<AS::ISetting*>(&style->colour), static_cast<AS::ISetting*>(&style->width),
+										   static_cast<AS::ISetting*>(&style->pattern) })
+				watch(setting, [this]() { applyWireStyles(); });
 		watch(&m->libraryFolders, [this]() { emit libraryFoldersChanged(libraryFolders()); });
 		watch(&m->updateCheck, [this]() { emit updateCheckChanged(updateCheckEnabled()); });
 		watch(&m->updateRepository, [this]() { emit updateRepositoryChanged(updateRepository()); });
@@ -478,6 +554,7 @@ namespace CircuitSimulator
 		emit undoLimitChanged(undoLimit());
 		emit autosaveMinutesChanged(autosaveMinutes());
 		emit themeChanged(theme());
+		applyWireStyles();
 		emit libraryFoldersChanged(libraryFolders());
 		AppFolders::setUserDataChoice(dataFolder());
 		emit dataFolderChanged(dataFolder());
@@ -492,7 +569,70 @@ namespace CircuitSimulator
 
 	std::vector<AS::SettingsGroup*> AppSettingsStore::dialogGroups() const
 	{
-		return { &m->general, &m->appearance, &m->language, &m->navigation, &m->shortcuts, &m->parts, &m->libraries, &m->scripts, &m->updates };
+		return { &m->general, &m->appearance, &m->wireStyles, &m->language, &m->navigation, &m->shortcuts, &m->parts, &m->libraries, &m->scripts, &m->updates };
+	}
+
+	bool AppSettingsStore::isColourText(const QString& text)
+	{
+		static const QRegularExpression colour(QStringLiteral("^#[0-9a-fA-F]{6}$"));
+		return colour.match(text.trimmed()).hasMatch();
+	}
+
+	WireStyles AppSettingsStore::wireStyles() const
+	{
+		WireStyles styles = defaultWireStyles();
+		for (const WireStyleSettings* setting : m->wireStyleSettings())
+		{
+			WireStyle& style = styles.of(setting->type);
+			const QString colour = setting->colour.getValue().toString().trimmed();
+			style.colour = isColourText(colour) ? QColor(colour) : QColor();
+			bool number = false;
+			const double width = setting->width.getValue().toDouble(&number);
+			if (number)
+				style.width = std::clamp(width, WireStyle::kMinWidth, WireStyle::kMaxWidth);
+			if (const std::optional<WirePattern> pattern = wirePatternFromName(selectionOf(setting->pattern).getSelectedValue()))
+				style.pattern = *pattern;
+		}
+		return styles;
+	}
+
+	void AppSettingsStore::setWireStyles(const WireStyles& styles)
+	{
+		if (styles == wireStyles())
+			return;
+		m_busy = true;	// one announcement for all of them
+		for (WireStyleSettings* setting : m->wireStyleSettings())
+		{
+			const WireStyle& style = styles.of(setting->type);
+			setting->colour.setValue(style.colour.isValid() ? style.colour.name(QColor::HexRgb) : QString());
+			setting->width.setValue(std::clamp(style.width, WireStyle::kMinWidth, WireStyle::kMaxWidth));
+			AS::Selection choice = selectionOf(setting->pattern);
+			const qsizetype index = choice.getValues().indexOf(wirePatternName(style.pattern));
+			if (index >= 0)
+				choice.select(size_t(index));
+			setting->pattern.setValue(QVariant::fromValue(choice));
+		}
+		m_busy = false;
+		applyWireStyles();
+		save();
+	}
+
+	bool AppSettingsStore::isWireColourSetting(const QObject* setting, QString* type) const
+	{
+		for (const WireStyleSettings* style : m->wireStyleSettings())
+			if (setting == &style->colour)
+			{
+				if (type)
+					*type = style->type;
+				return true;
+			}
+		return false;
+	}
+
+	void AppSettingsStore::applyWireStyles()
+	{
+		::CircuitSimulator::setWireStyles(wireStyles());
+		emit wireStylesChanged();
 	}
 
 	int AppSettingsStore::undoLimit() const

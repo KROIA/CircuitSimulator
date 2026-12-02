@@ -2,9 +2,12 @@
 // @brief WireTool: click-by-click orthogonal wire chains kept in the tool and committed as one edit.addWire (T-129),
 // snapping to pins, labels and wires, the connect ring, the posture and its `/` switch, finish and discard.
 #include "ui/WireTool.h"
+#include "edit/Operations.h"
 #include "model/SheetFormat.h"
+#include "model/BusNets.h"
 #include "render/HitTest.h"
 #include "render/Theme.h"
+#include "render/WireStyles.h"
 #include "ui/SheetView.h"
 #include <QCoreApplication>
 #include <QKeyEvent>
@@ -22,6 +25,8 @@ namespace CircuitSimulator
 		constexpr double kRingPixels = 5;			// radius of the ring at the snapped mouse point
 		constexpr double kConnectPenPixels = 2.5;	// the connect ring's pen
 		constexpr double kConnectDotPixels = 2.5;	// radius of the dot inside the connect ring
+		constexpr double kGridPixels = 20;			// a wire style's width is in pixels at 100 % (T-233)
+		constexpr double kElbowOpacity = 0.55;		// a typed preview's elbow to the mouse (T-233)
 
 		const Definition* shownBlock(const SheetView& view)
 		{
@@ -65,6 +70,59 @@ namespace CircuitSimulator
 	WireTool::WireTool(ActionHub& hub)
 		: m_hub(hub)
 	{}
+
+	WireTool::~WireTool() = default;
+
+	QString WireTool::logicTypeAt(const SheetView& view, const QPoint& grid)
+	{
+		const Definition* block = shownBlock(view);
+		if (!block)
+			return QString();
+		constexpr double kOnPoint = 0.01;
+		const std::shared_ptr<const BusNets> nets = busNets(*view.project(), *block);
+		if (const std::optional<PinHit> pin = nearestPin(*view.project(), *block, view.sheet(), grid, kOnPoint))
+		{
+			const auto found = nets->logicPins.find(pin->pin);
+			return found != nets->logicPins.end() ? found->second : QString();
+		}
+		if (const Sheet* sheet = block->sheet(view.sheet()))
+			for (const Label& label : sheet->labels())
+				if (label.kind != Label::Kind::Unknown && label.position == grid)
+				{
+					const auto found = nets->logicLabels.find(label.id());
+					return found != nets->logicLabels.end() ? found->second : QString();
+				}
+		if (const std::optional<WirePointHit> wire = nearestWirePoint(*block, view.sheet(), grid, kOnPoint))
+		{
+			const auto found = nets->logicWires.find(wire->wire);
+			return found != nets->logicWires.end() ? found->second : QString();
+		}
+		return QString();
+	}
+
+	bool WireTool::wouldMismatch(const SheetView& view, const QPoint& point)
+	{
+		const Definition* block = shownBlock(view);
+		if (!block || m_chain.isEmpty())
+			return false;
+		if (!m_scratch || m_scratchStamp != block->stamp())
+		{
+			m_scratchEdit.reset();	// rolls back on the old copy before it goes
+			m_scratch = std::make_unique<Project>(*view.project());
+			m_scratchEdit = std::make_unique<Transaction>(*m_scratch, QStringLiteral("preview"));
+			m_scratchStamp = block->stamp();
+		}
+		Wire wire;
+		for (const QPoint& p : m_chain)
+			wire.points.push_back(p);
+		const QList<QPoint> elbow = lShape(m_chain.back(), point, m_posture == Posture::Vertical);
+		for (qsizetype i = 1; i < elbow.size(); ++i)
+			wire.points.push_back(elbow[i]);
+		m_scratchEdit->rollBack();
+		const bool mismatch = addWire(*m_scratchEdit, view.block(), view.sheet(), wire) != 0 && m_scratchEdit->logicTypeMismatch().has_value();
+		m_scratchEdit->rollBack();
+		return mismatch;
+	}
 
 	bool WireTool::active() const
 	{
@@ -146,12 +204,28 @@ namespace CircuitSimulator
 	{
 		CS_UNUSED(view);
 		m_chain.clear();	// an unfinished chain is dropped with the tool
+		m_startType.clear();
+		m_refused = false;
+		m_tried.reset();
+		m_scratchEdit.reset();
+		m_scratch.reset();
 	}
 
 	void WireTool::setMouse(const SheetView& view, const QPoint& point)
 	{
 		m_mouse = point;
 		m_connects = connectsAt(view, point) || (!m_chain.isEmpty() && point != m_chain.back() && onChain(point));
+		if (!m_connects || m_chain.isEmpty() || point == m_chain.back())
+		{
+			m_refused = false;
+			m_tried.reset();
+			return;
+		}
+		const auto tried = std::make_tuple(point, m_chain.size(), m_posture == Posture::Vertical);
+		if (m_tried && *m_tried == tried)
+			return;
+		m_tried = tried;
+		m_refused = wouldMismatch(view, point);
 	}
 
 	bool WireTool::commit(SheetView& view)
@@ -165,6 +239,7 @@ namespace CircuitSimulator
 				return false;	// refused: the chain stays, Esc discards it
 		}
 		m_chain.clear();
+		m_startType.clear();
 		m_posture = Posture::Undecided;
 		if (m_mouse)
 			setMouse(view, *m_mouse);	// the new wire may lie under the mouse now
@@ -176,6 +251,7 @@ namespace CircuitSimulator
 	void WireTool::discard(SheetView& view)
 	{
 		m_chain.clear();
+		m_startType.clear();
 		m_posture = Posture::Undecided;
 		if (m_mouse)
 			setMouse(view, *m_mouse);
@@ -188,6 +264,7 @@ namespace CircuitSimulator
 		if (m_chain.isEmpty())
 		{
 			m_chain.append(point);
+			m_startType = logicTypeAt(view, point);
 			m_posture = Posture::Undecided;
 			setMouse(view, point);
 			view.toolStateChanged();
@@ -307,6 +384,8 @@ namespace CircuitSimulator
 		if (event->key() == Qt::Key_Slash)
 		{
 			m_posture = m_posture == Posture::Vertical ? Posture::Horizontal : Posture::Vertical;
+			if (m_mouse)
+				setMouse(view, *m_mouse);	// the elbow turned: it may connect elsewhere
 			view.toolStateChanged();
 			view.update();
 		}
@@ -327,11 +406,32 @@ namespace CircuitSimulator
 		painter.setRenderHint(QPainter::Antialiasing);
 		painter.setBrush(Qt::NoBrush);
 		QPen pen(theme.sel, kPreviewPenPixels * pixel);
+		pen.setCapStyle(Qt::RoundCap);
 		if (!m_chain.isEmpty())
 		{
-			// The chain so far, solid; the elbow to the mouse, dashed.
-			pen.setCapStyle(Qt::RoundCap);
-			painter.setPen(pen);
+			// The chain so far, solid; the elbow to the mouse, dashed. On a logic net (T-233): both in the style of its
+			// type, the elbow fainter.
+			QPen chainPen = pen;
+			QPen elbowPen = pen;
+			elbowPen.setStyle(Qt::DashLine);
+			if (!m_startType.isEmpty())
+			{
+				const WireStyles styles = currentWireStyles();
+				const WireStyle& style = styles.of(m_startType);
+				chainPen.setColor(wireColour(styles, theme, m_startType));
+				chainPen.setWidthF(std::max(style.width / kGridPixels, pixel));
+				const QList<qreal> dashes = wireDashes(style.pattern);
+				if (!dashes.isEmpty())
+				{
+					chainPen.setCapStyle(Qt::FlatCap);
+					chainPen.setDashPattern(dashes);
+				}
+				elbowPen = chainPen;
+				QColor faint = chainPen.color();
+				faint.setAlphaF(float(kElbowOpacity));
+				elbowPen.setColor(faint);
+			}
+			painter.setPen(chainPen);
 			if (m_chain.size() > 1)
 			{
 				QPolygonF chain;
@@ -339,15 +439,24 @@ namespace CircuitSimulator
 					chain << QPointF(p);
 				painter.drawPolyline(chain);
 			}
-			pen.setStyle(Qt::DashLine);
-			painter.setPen(pen);
+			painter.setPen(elbowPen);
 			QPolygonF line;
 			for (const QPoint& p : lShape(m_chain.back(), *m_mouse, m_posture == Posture::Vertical))
 				line << QPointF(p);
 			painter.drawPolyline(line);
-			pen.setStyle(Qt::SolidLine);
 		}
-		if (m_connects)
+		if (m_refused)
+		{
+			// The refusal (T-233): the ring bold in the warning colour, struck through, no dot.
+			pen.setColor(theme.warn);
+			pen.setWidthF(kConnectPenPixels * pixel);
+			painter.setPen(pen);
+			const double r = kRingPixels * pixel;
+			painter.drawEllipse(QPointF(*m_mouse), r, r);
+			const double d = r * std::sqrt(0.5);
+			painter.drawLine(QPointF(*m_mouse) + QPointF(-d, d), QPointF(*m_mouse) + QPointF(d, -d));
+		}
+		else if (m_connects)
 		{
 			// The connect ring: bold, with a dot inside.
 			pen.setWidthF(kConnectPenPixels * pixel);

@@ -122,3 +122,4 @@
 #include "tests/TST_placeFromLibrary.h"
 #include "tests/TST_contactList.h"
 #include "tests/TST_mirrorPlacement.h"
+#include "tests/TST_logicWireTypes.h"

@@ -7,6 +7,8 @@
 //   edit.unknownDefinition (uuid): the block, the placed definition or an instance's definition (a placeholder) is missing;
 //   edit.unknownElement (id): a sheet, instance, wire, device or pin id that the block (or the instance's definition)
 //   does not have. A part has no sheets, so placing into one is refused this way.
+// Commit checks the rules that span the whole block (Transaction::commit): the frame (edit.outsideFrame) and one signal
+// type per logic net (edit.logicTypeMismatch, T-233: Transaction::logicTypeMismatch, the one check for every edit).
 #pragma once
 
 #include "edit/Transaction.h"
