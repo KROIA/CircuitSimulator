@@ -11,7 +11,7 @@ The component browser has the category **Logic** with four groups:
 - **Inputs and outputs**: digital input and output 24 V DC, relay output, analog input and output 0–10 V. They connect the logic to the electrical circuit.
 - **Function blocks**: the IEC 61131-3 blocks TON, TOF, TP, CTU, CTD, SR, RS, R_TRIG, F_TRIG, compare blocks, arithmetic and type conversions (32 blocks).
 
-Logic parts are wired like other parts. A logic wire carries a bit, an integer or a real number. An open input reads 0.
+Logic parts are wired like other parts. A logic wire carries a bit, an integer or a real number. An open input reads 0. The tooltip of a timer, counter, flip-flop, edge, clock or gate tile shows its [signal preview](#signal-preview).
 
 ### Number of gate inputs
 
@@ -61,6 +61,25 @@ Docs site: *Tutorials → Logic circuits*.
 ## Timers, counters and flip-flops
 
 TON, TOF and TP have a preset time **PT**; CTU and CTD have a preset value **PV**. Both are tunable while the simulation runs. The output **ET** or **CV** shows the elapsed time or the count. Add the pins to the Scope to see a timing diagram.
+
+### Signal preview
+
+To see what a block does before you place it, hover its tile in the component browser: the tooltip shows a small timing diagram, inputs above and outputs below, over one second. The Properties panel shows the same diagram under **Signal preview** when you select the block on the sheet. CircuitSim makes each diagram by simulating the block itself with a fixed sample input, so it always matches how the block behaves. The diagram follows the light or dark theme.
+
+The sample inputs use their own settings, not those of your part:
+
+| Block | Sample |
+|---|---|
+| TON | PT 0.3 s. IN is on from 0.1 to 0.6 s: Q rises at 0.4 s and falls with IN. A second pulse of 0.15 s is shorter than PT and gives no output. |
+| TOF | PT 0.3 s. Q rises with IN and falls 0.3 s after IN's last fall; a short off-time in between does not reset it. |
+| TP | PT 0.3 s. Each rise of IN starts a pulse of 0.3 s; a rise during a pulse is ignored. |
+| CTU, CTD | PV 3. CTU counts five pulses on CU and is reset by R; CTD is loaded with LD and counts down to 0. |
+| SR, RS | Set, reset, then both inputs on together: SR stays set, RS stays reset. |
+| R_TRIG, F_TRIG | CLK on from 0.2 to 0.6 s: a pulse one step long at the rise or the fall. |
+| Clock | Period 0.2 s, duty 50 %. With enable: it runs while EN is on. |
+| AND, OR, XOR, NAND, NOR, NOT | The inputs count through 00, 01, 10, 11 (NOT: 0, 1). A gate with more inputs shows the two-input version. |
+
+Compare blocks, arithmetic, conversions, constants, switches, displays and the inputs and outputs have no preview: their outputs follow the input values, not the time.
 
 Docs site: *Tutorials → IEC function blocks*.
 

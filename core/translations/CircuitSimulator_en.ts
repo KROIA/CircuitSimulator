@@ -617,6 +617,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Signal preview (inputs above, outputs below):</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Edit Symbol</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3229,6 +3233,14 @@
     </message>
     <message>
         <source>Setting range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal preview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What the block does with a sample input: inputs above, outputs below, time in seconds.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

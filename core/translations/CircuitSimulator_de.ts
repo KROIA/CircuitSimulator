@@ -617,6 +617,10 @@
         <translation>Anklicken oder auf das Blatt ziehen.</translation>
     </message>
     <message>
+        <source>Signal preview (inputs above, outputs below):</source>
+        <translation>Signalvorschau (Eingänge oben, Ausgänge unten):</translation>
+    </message>
+    <message>
         <source>Edit Symbol</source>
         <translation>Symbol bearbeiten</translation>
     </message>
@@ -3230,6 +3234,14 @@
     <message>
         <source>Setting range</source>
         <translation>Einstellbereich</translation>
+    </message>
+    <message>
+        <source>Signal preview</source>
+        <translation>Signalvorschau</translation>
+    </message>
+    <message>
+        <source>What the block does with a sample input: inputs above, outputs below, time in seconds.</source>
+        <translation>Was der Baustein mit einem Beispieleingang macht: Eingänge oben, Ausgänge unten, Zeit in Sekunden.</translation>
     </message>
     <message>
         <source>Designation</source>

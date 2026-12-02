@@ -17,6 +17,7 @@
 #include "model/Keys.h"
 #include "model/Quantity.h"
 #include "render/HitTest.h"
+#include "render/LogicPreview.h"
 #include "render/Probe.h"
 #include "simulation/Behaviour.h"
 #include "simulation/Compile.h"
@@ -541,6 +542,8 @@ namespace CircuitSimulator
 			m_partFormWidth = -1;
 			updateGeometry();
 		}
+		if (event->type() == QEvent::PaletteChange)
+			scheduleRebuild();	// the signal preview in the new theme (T-235)
 	}
 
 	void PropertiesPanel::scheduleRebuild()
@@ -1270,6 +1273,23 @@ namespace CircuitSimulator
 		}
 		addOrphanRows(form, *definition, instance);
 		addActionRows(form, block, { &instance }, lang);
+
+		// Signal preview (T-235): a logic block's timing diagram from its behaviour under a fixed stimulus (LogicPreview.h),
+		// in the panel's theme; of the part as defined (a gate with its own inputs).
+		if (own && hasLogicPreview(*own))
+		{
+			const Theme::Kind theme = palette().color(QPalette::Window).lightness() < 128 ? Theme::Kind::Dark : Theme::Kind::Light;
+			const QImage image = logicPreviewImage(*own, theme, devicePixelRatioF());
+			if (!image.isNull())
+			{
+				form->addRow(sectionLabel(tr("Signal preview"), parent));
+				QLabel* signalPreview = new QLabel(parent);
+				signalPreview->setObjectName(QStringLiteral("properties.signalPreview"));
+				signalPreview->setPixmap(QPixmap::fromImage(image));
+				signalPreview->setToolTip(tr("What the block does with a sample input: inputs above, outputs below, time in seconds."));
+				form->addRow(signalPreview);
+			}
+		}
 
 		// Terminals of a port or fan-out only when one is set by hand, so it can be cleared.
 		if (const std::vector<PinDecl> pins = pinsOf(project, *definition); !pins.empty() && (hasTerminals(*definition) || !instance.terminalOverrides().empty()))

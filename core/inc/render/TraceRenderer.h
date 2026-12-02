@@ -104,6 +104,13 @@ namespace CircuitSimulator
 		// The height that shows every lane at its height, with the axis.
 		int preferredHeight() const;
 
+		// T-235: the compact form of the logic block previews (LogicPreview.h): the name column at least
+		// kCompactNameWidth px wide (else 90 px) and number lanes kCompactNumberHeight px high (else kNumberHeight).
+		static constexpr int kCompactNameWidth = 36;
+		static constexpr int kCompactNumberHeight = 52;
+		void setCompact(bool compact) { m_compact = compact; }
+		bool compact() const { return m_compact; }
+
 		Layout layout(const QSizeF& size, const TimingView& view) const;
 		// Background, names, grid, waveforms, axis and the view's cursors.
 		void paint(QPainter& painter, const QSizeF& size, const TimingView& view) const;
@@ -142,10 +149,12 @@ namespace CircuitSimulator
 
 	private:
 		void paintDelta(QPainter& painter, const Layout& layout, double first, double second) const;
+		int heightOf(LaneKind kind) const;
 
 		std::vector<TimingLane> m_lanes;
 		std::vector<LaneKind> m_kinds;
 		const Theme& m_theme;
+		bool m_compact = false;
 	};
 
 	// The lane of `ref` in `frame` (its trace; unit V for a potential, A for a pin current), named `name`. An empty trace

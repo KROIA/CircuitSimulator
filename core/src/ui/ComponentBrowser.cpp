@@ -4,12 +4,14 @@
 #include "ui/ComponentBrowser.h"
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
+#include "render/LogicPreview.h"
 #include "ui/AppSettingsStore.h"
 #include "ui/MessagesPanel.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
 #include <QAction>
 #include <QApplication>
+#include <QBuffer>
 #include <QDir>
 #include <QDrag>
 #include <QEvent>
@@ -460,6 +462,7 @@ namespace CircuitSimulator
 			if (const Definition* part = definitionOf(tile->source, QUuid::fromString(tile->definition)))
 				tile->button->setIcon(iconOf(*part, projectOf(tile->source)));
 		updateRecentActions();
+		updateTooltips();	// the signal previews (T-235) in the new theme
 	}
 
 	void ComponentBrowser::setPartActions(const std::vector<PlaceTool::PartAction>& actions)
@@ -950,7 +953,24 @@ namespace CircuitSimulator
 			if (!description.isEmpty())
 				lines.append(description);
 			lines.append(tr("Click or drag onto the sheet."));
-			tile->button->setToolTip(lines.join(QLatin1Char('\n')));
+			// A logic block's signal preview (T-235), in the browser's theme, between the description and the hint.
+			const QImage preview = logicPreviewImage(*part, m_theme, devicePixelRatioF());
+			if (preview.isNull())
+				tile->button->setToolTip(lines.join(QLatin1Char('\n')));
+			else
+			{
+				QByteArray png;
+				QBuffer buffer(&png);
+				buffer.open(QIODevice::WriteOnly);
+				preview.save(&buffer, "PNG");
+				QStringList html;
+				for (const QString& line : lines)
+					html.append(line.toHtmlEscaped());
+				const QSize size = preview.deviceIndependentSize().toSize();
+				html.insert(html.size() - 1, tr("Signal preview (inputs above, outputs below):").toHtmlEscaped() + QStringLiteral("<br><img src=\"data:image/png;base64,")
+												+ QString::fromLatin1(png.toBase64()) + QStringLiteral("\" width=\"%1\" height=\"%2\">").arg(size.width()).arg(size.height()));
+				tile->button->setToolTip(QStringLiteral("<qt>") + html.join(QStringLiteral("<br>")) + QStringLiteral("</qt>"));
+			}
 			tile->button->setStatusTip(lines.front());
 		}
 	}

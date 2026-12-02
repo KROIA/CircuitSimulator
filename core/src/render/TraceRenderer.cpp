@@ -331,11 +331,16 @@ namespace CircuitSimulator
 		return kind == LaneKind::Number ? kNumberHeight : kBarHeight;
 	}
 
+	int TraceRenderer::heightOf(LaneKind kind) const
+	{
+		return m_compact && kind == LaneKind::Number ? kCompactNumberHeight : laneHeight(kind);
+	}
+
 	int TraceRenderer::preferredHeight() const
 	{
 		int height = kTopMargin + kAxisHeight;
 		for (const LaneKind kind : m_kinds)
-			height += laneHeight(kind);
+			height += heightOf(kind);
 		return height;
 	}
 
@@ -345,14 +350,14 @@ namespace CircuitSimulator
 		result.from = view.from;
 		result.to = view.to > view.from ? view.to : view.from + 1.0;
 		const QFontMetricsF metrics(diagramFont());
-		double names = kMinNameWidth;
+		double names = m_compact ? double(kCompactNameWidth) : kMinNameWidth;
 		for (const TimingLane& lane : m_lanes)
 			names = std::max(names, metrics.horizontalAdvance(lane.name) + 2 * kNamePadding);
 		names = std::min(names, std::min(kMaxNameWidth, size.width() / 3));
 		double y = kTopMargin;
 		for (std::size_t k = 0; k < m_lanes.size(); ++k)
 		{
-			const double height = laneHeight(m_kinds[k]);
+			const double height = heightOf(m_kinds[k]);
 			result.lanes.push_back(QRectF(0, y, size.width(), height));
 			y += height;
 		}
