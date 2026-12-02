@@ -77,7 +77,7 @@ With the compact layout you can also switch on the **Header strip**: a strip 10 
 
 The strips are not part of the drawing area: the zones (columns and rows) divide only the area between them, and nothing can be placed on them. With ISO and None the drawing area is the whole frame.
 
-New projects start with the compact layout. Projects saved before this version open with the ISO 7200 layout, as before, and stay unchanged when saved. Printing and the PDF, SVG and PNG export draw the same layout as the screen. Report pages (BOM, wire list) use the project's layout.
+New projects and the examples use the compact layout. Projects saved before this version open with the ISO 7200 layout, as before, and stay unchanged when saved. Printing and the PDF, SVG and PNG export draw the same layout as the screen. Report pages (BOM, wire list) use the project's layout.
 
 ### Drawing on a sheet
 

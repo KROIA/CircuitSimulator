@@ -504,6 +504,13 @@
                         "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
                         "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
                     }
+                },
+                {
+                    "revision": 7,
+                    "text": {
+                        "de": "Beim Öffner überkreuzen sich bewegter und fester Kontakt leicht an der Stelle, wo sie sich berühren (SN EN 60617).",
+                        "en": "The break contact is drawn with the moving and the fixed contact crossing slightly where they meet (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -548,7 +555,7 @@
                     "y": 2
                 }
             ],
-            "revision": 6,
+            "revision": 7,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -571,7 +578,7 @@
                             "type": "line"
                         },
                         {
-                            "points": "0,-0.6 0.45,-0.6",
+                            "points": "0,-0.6 0.6,-0.6",
                             "type": "line"
                         },
                         {
@@ -598,7 +605,7 @@
                             ],
                             "shapes": [
                                 {
-                                    "points": "0,0.6 0.45,-0.6",
+                                    "points": "0,0.6 0.5,-0.73",
                                     "type": "line"
                                 }
                             ],
@@ -3274,6 +3281,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Kein Schützzeichen (Halbkreis) mehr an den festen Kontakten.",
+                        "en": "No contactor mark (semicircle) on the fixed contacts any more."
+                    }
                 }
             ],
             "description": {
@@ -3346,7 +3360,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 5,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -3495,27 +3509,6 @@
                                 }
                             ],
                             "type": "group"
-                        },
-                        {
-                            "center": "-2,-0.6",
-                            "radius": 0.2,
-                            "start": 0,
-                            "sweep": 180,
-                            "type": "arc"
-                        },
-                        {
-                            "center": "0,-0.6",
-                            "radius": 0.2,
-                            "start": 0,
-                            "sweep": 180,
-                            "type": "arc"
-                        },
-                        {
-                            "center": "2,-0.6",
-                            "radius": 0.2,
-                            "start": 0,
-                            "sweep": 180,
-                            "type": "arc"
                         }
                     ],
                     "texts": [
@@ -4533,6 +4526,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Beim Öffner überkreuzen sich bewegter und fester Kontakt leicht an der Stelle, wo sie sich berühren (SN EN 60617).",
+                        "en": "The break contact is drawn with the moving and the fixed contact crossing slightly where they meet (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -4577,7 +4577,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4596,7 +4596,7 @@
                             "type": "line"
                         },
                         {
-                            "points": "0,-0.6 0.45,-0.6",
+                            "points": "0,-0.6 0.6,-0.6",
                             "type": "line"
                         },
                         {
@@ -4623,7 +4623,7 @@
                             ],
                             "shapes": [
                                 {
-                                    "points": "0,0.6 0.45,-0.6",
+                                    "points": "0,0.6 0.5,-0.73",
                                     "type": "line"
                                 }
                             ],
@@ -4985,7 +4985,8 @@
         "location": "Hall 2",
         "modified": "2026-11-18T00:00:00Z",
         "plant": "Conveyor line 1",
-        "title": "Star-delta starter 11 kW"
+        "title": "Star-delta starter 11 kW",
+        "titleBlock": "compact"
     },
     "root": "ac5d42a3-95b6-582e-baf6-2bbde6df18c7",
     "scope": {

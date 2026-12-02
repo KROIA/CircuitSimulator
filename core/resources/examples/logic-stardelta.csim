@@ -1112,6 +1112,13 @@
                         "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
                         "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
                     }
+                },
+                {
+                    "revision": 7,
+                    "text": {
+                        "de": "Beim Öffner überkreuzen sich bewegter und fester Kontakt leicht an der Stelle, wo sie sich berühren (SN EN 60617).",
+                        "en": "The break contact is drawn with the moving and the fixed contact crossing slightly where they meet (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -1156,7 +1163,7 @@
                     "y": 2
                 }
             ],
-            "revision": 6,
+            "revision": 7,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1179,7 +1186,7 @@
                             "type": "line"
                         },
                         {
-                            "points": "0,-0.6 0.45,-0.6",
+                            "points": "0,-0.6 0.6,-0.6",
                             "type": "line"
                         },
                         {
@@ -1206,7 +1213,7 @@
                             ],
                             "shapes": [
                                 {
-                                    "points": "0,0.6 0.45,-0.6",
+                                    "points": "0,0.6 0.5,-0.73",
                                     "type": "line"
                                 }
                             ],
@@ -3611,6 +3618,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Kein Schützzeichen (Halbkreis) mehr an den festen Kontakten.",
+                        "en": "No contactor mark (semicircle) on the fixed contacts any more."
+                    }
                 }
             ],
             "description": {
@@ -3683,7 +3697,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 5,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -3832,27 +3846,6 @@
                                 }
                             ],
                             "type": "group"
-                        },
-                        {
-                            "center": "-2,-0.6",
-                            "radius": 0.2,
-                            "start": 0,
-                            "sweep": 180,
-                            "type": "arc"
-                        },
-                        {
-                            "center": "0,-0.6",
-                            "radius": 0.2,
-                            "start": 0,
-                            "sweep": 180,
-                            "type": "arc"
-                        },
-                        {
-                            "center": "2,-0.6",
-                            "radius": 0.2,
-                            "start": 0,
-                            "sweep": 180,
-                            "type": "arc"
                         }
                     ],
                     "texts": [
@@ -4442,16 +4435,25 @@
                 "de": "Gatter",
                 "en": "Gates"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Hat 2 bis 8 Eingänge (+ und - auf dem Blatt oder die Anzahl in den Eigenschaften) statt der Varianten mit 3 und 4 Eingängen.",
+                        "en": "Takes 2 to 8 inputs (+ and - on the sheet, or the count in Properties) instead of the variants with 3 and 4 inputs."
+                    }
+                }
+            ],
             "description": {
-                "de": "UND-Gatter (&) mit 2 Eingängen: der Ausgang ist 1, solange alle Eingänge 1 sind. Ein offener Eingang liest 0.",
-                "en": "AND gate (&) with 2 inputs: the output is 1 while every input is 1. An open input reads 0."
+                "de": "UND-Gatter (&): der Ausgang ist 1, solange alle Eingänge 1 sind. Ein offener Eingang liest 0. Es hat 2 bis 8 Eingänge: + und - fügen auf dem Blatt einen hinzu oder entfernen einen, oder die Anzahl wird in den Eigenschaften gesetzt.",
+                "en": "AND gate (&): the output is 1 while every input is 1. An open input reads 0. It has 2 to 8 inputs: + and - add or remove one on the sheet, or set the count in Properties."
             },
             "drives": "",
             "id": "dc4a3fa8-078f-5b19-a4d6-dd0f7fd00462",
             "kind": "part",
             "name": {
-                "de": "UND (2 Eingänge)",
-                "en": "AND (2 inputs)"
+                "de": "UND",
+                "en": "AND"
             },
             "nextId": 4,
             "parameters": [
@@ -4494,6 +4496,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4587,6 +4590,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Beim Öffner überkreuzen sich bewegter und fester Kontakt leicht an der Stelle, wo sie sich berühren (SN EN 60617).",
+                        "en": "The break contact is drawn with the moving and the fixed contact crossing slightly where they meet (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -4631,7 +4641,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4650,7 +4660,7 @@
                             "type": "line"
                         },
                         {
-                            "points": "0,-0.6 0.45,-0.6",
+                            "points": "0,-0.6 0.6,-0.6",
                             "type": "line"
                         },
                         {
@@ -4677,7 +4687,7 @@
                             ],
                             "shapes": [
                                 {
-                                    "points": "0,0.6 0.45,-0.6",
+                                    "points": "0,0.6 0.5,-0.73",
                                     "type": "line"
                                 }
                             ],
@@ -4702,7 +4712,8 @@
     "properties": {
         "author": "CircuitSimulator",
         "modified": "2026-11-28T00:00:00Z",
-        "title": "Star-delta with logic timers"
+        "title": "Star-delta with logic timers",
+        "titleBlock": "compact"
     },
     "root": "6c0a1f3e-2d08-4b6e-9c1a-209000000003",
     "tests": [

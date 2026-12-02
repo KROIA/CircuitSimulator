@@ -3001,7 +3001,8 @@
     "formatVersion": 2,
     "properties": {
         "modified": "2026-11-26T00:00:00Z",
-        "title": "AC measurement"
+        "title": "AC measurement",
+        "titleBlock": "compact"
     },
     "root": "c5a4e62a-ed7f-486f-b890-4e110e2048f3",
     "writtenBy": "0.4.0"

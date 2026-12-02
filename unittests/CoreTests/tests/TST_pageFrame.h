@@ -20,6 +20,9 @@ namespace PageFrameTestHelpers
 	{
 		if (!session.run(QStringLiteral("file.open"), { { "path", QStringLiteral(":/examples/latch.csim") } }).ok)
 			return false;
+		// The ISO title block keeps the whole frame as the drawing area (the example has the compact one since T-236).
+		if (!session.run(QStringLiteral("project.setProperties"), { { "titleBlock", "iso" } }).ok)
+			return false;
 		return session.run(QStringLiteral("sheet.setFormat"), { { "sheet", qulonglong(session.context().sheet) }, { "format", "A3-landscape" } }).ok;
 	}
 

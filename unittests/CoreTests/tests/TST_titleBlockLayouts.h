@@ -296,7 +296,8 @@ private:
 	}
 
 	// A file without the keys (every file before T-218) reads as ISO with no sheet override and writes without them,
-	// byte for byte; the default properties write nothing new.
+	// byte for byte; the default properties write nothing new. The star-delta documentation example without its
+	// titleBlock key (T-236 gave every example the compact layout) stands for such a file.
 	TEST_FUNCTION(olderFilesStayIso)
 	{
 		TEST_START;
@@ -304,7 +305,12 @@ private:
 
 		QFile file(QStringLiteral(":/examples/stardelta-doc.csim"));
 		TEST_ASSERT(file.open(QIODevice::ReadOnly));
-		const QByteArray original = file.readAll();
+		QJsonObject document = QJsonDocument::fromJson(file.readAll()).object();
+		QJsonObject documentProperties = document.value(QStringLiteral("properties")).toObject();
+		TEST_COMPARE(documentProperties.value(QStringLiteral("titleBlock")).toString(), QString("compact"));
+		documentProperties.remove(QStringLiteral("titleBlock"));
+		document.insert(QStringLiteral("properties"), documentProperties);
+		const QByteArray original = QJsonDocument(document).toJson();
 		TEST_ASSERT(!original.contains("\"titleBlock\"") && !original.contains("\"headerStrip\""));
 		Project project;
 		Diagnostic error;

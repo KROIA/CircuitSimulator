@@ -9,16 +9,25 @@
                 "de": "Gatter",
                 "en": "Gates"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Hat 2 bis 8 Eingänge (+ und - auf dem Blatt oder die Anzahl in den Eigenschaften) statt der Varianten mit 3 und 4 Eingängen.",
+                        "en": "Takes 2 to 8 inputs (+ and - on the sheet, or the count in Properties) instead of the variants with 3 and 4 inputs."
+                    }
+                }
+            ],
             "description": {
-                "de": "NOR-Gatter (≥1 mit negiertem Ausgang) mit 2 Eingängen: der Ausgang ist 0, solange mindestens ein Eingang 1 ist. Ein offener Eingang liest 0.",
-                "en": "NOR gate (≥1 with a negated output) with 2 inputs: the output is 0 while at least one input is 1. An open input reads 0."
+                "de": "NOR-Gatter (≥1 mit negiertem Ausgang): der Ausgang ist 0, solange mindestens ein Eingang 1 ist. Ein offener Eingang liest 0. Es hat 2 bis 8 Eingänge: + und - fügen auf dem Blatt einen hinzu oder entfernen einen, oder die Anzahl wird in den Eigenschaften gesetzt.",
+                "en": "NOR gate (≥1 with a negated output): the output is 0 while at least one input is 1. An open input reads 0. It has 2 to 8 inputs: + and - add or remove one on the sheet, or set the count in Properties."
             },
             "drives": "",
             "id": "41820f90-96d7-5661-8c08-95b09234df51",
             "kind": "part",
             "name": {
-                "de": "NOR (2 Eingänge)",
-                "en": "NOR (2 inputs)"
+                "de": "NOR",
+                "en": "NOR"
             },
             "nextId": 4,
             "parameters": [
@@ -61,6 +70,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -121,16 +131,25 @@
                 "de": "Gatter",
                 "en": "Gates"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Hat 2 bis 8 Eingänge (+ und - auf dem Blatt oder die Anzahl in den Eigenschaften) statt der Varianten mit 3 und 4 Eingängen.",
+                        "en": "Takes 2 to 8 inputs (+ and - on the sheet, or the count in Properties) instead of the variants with 3 and 4 inputs."
+                    }
+                }
+            ],
             "description": {
-                "de": "ODER-Gatter (≥1) mit 2 Eingängen: der Ausgang ist 1, solange mindestens ein Eingang 1 ist. Ein offener Eingang liest 0.",
-                "en": "OR gate (≥1) with 2 inputs: the output is 1 while at least one input is 1. An open input reads 0."
+                "de": "ODER-Gatter (≥1): der Ausgang ist 1, solange mindestens ein Eingang 1 ist. Ein offener Eingang liest 0. Es hat 2 bis 8 Eingänge: + und - fügen auf dem Blatt einen hinzu oder entfernen einen, oder die Anzahl wird in den Eigenschaften gesetzt.",
+                "en": "OR gate (≥1): the output is 1 while at least one input is 1. An open input reads 0. It has 2 to 8 inputs: + and - add or remove one on the sheet, or set the count in Properties."
             },
             "drives": "",
             "id": "46dd1f3e-7de6-5b51-9554-40a59dc5daf3",
             "kind": "part",
             "name": {
-                "de": "ODER (2 Eingänge)",
-                "en": "OR (2 inputs)"
+                "de": "ODER",
+                "en": "OR"
             },
             "nextId": 4,
             "parameters": [
@@ -173,6 +192,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1001,16 +1021,25 @@
                 "de": "Gatter",
                 "en": "Gates"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Hat 2 bis 8 Eingänge (+ und - auf dem Blatt oder die Anzahl in den Eigenschaften) statt der Varianten mit 3 und 4 Eingängen.",
+                        "en": "Takes 2 to 8 inputs (+ and - on the sheet, or the count in Properties) instead of the variants with 3 and 4 inputs."
+                    }
+                }
+            ],
             "description": {
-                "de": "NAND-Gatter (& mit negiertem Ausgang) mit 2 Eingängen: der Ausgang ist 0, solange alle Eingänge 1 sind. Ein offener Eingang liest 0.",
-                "en": "NAND gate (& with a negated output) with 2 inputs: the output is 0 while every input is 1. An open input reads 0."
+                "de": "NAND-Gatter (& mit negiertem Ausgang): der Ausgang ist 0, solange alle Eingänge 1 sind. Ein offener Eingang liest 0. Es hat 2 bis 8 Eingänge: + und - fügen auf dem Blatt einen hinzu oder entfernen einen, oder die Anzahl wird in den Eigenschaften gesetzt.",
+                "en": "NAND gate (& with a negated output): the output is 0 while every input is 1. An open input reads 0. It has 2 to 8 inputs: + and - add or remove one on the sheet, or set the count in Properties."
             },
             "drives": "",
             "id": "6f6f12e7-8c60-5b8b-9d84-4da93008186a",
             "kind": "part",
             "name": {
-                "de": "NAND (2 Eingänge)",
-                "en": "NAND (2 inputs)"
+                "de": "NAND",
+                "en": "NAND"
             },
             "nextId": 4,
             "parameters": [
@@ -1053,6 +1082,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1213,16 +1243,25 @@
                 "de": "Gatter",
                 "en": "Gates"
             },
+            "changeNotes": [
+                {
+                    "revision": 2,
+                    "text": {
+                        "de": "Hat 2 bis 8 Eingänge (+ und - auf dem Blatt oder die Anzahl in den Eigenschaften) statt der Varianten mit 3 und 4 Eingängen.",
+                        "en": "Takes 2 to 8 inputs (+ and - on the sheet, or the count in Properties) instead of the variants with 3 and 4 inputs."
+                    }
+                }
+            ],
             "description": {
-                "de": "UND-Gatter (&) mit 2 Eingängen: der Ausgang ist 1, solange alle Eingänge 1 sind. Ein offener Eingang liest 0.",
-                "en": "AND gate (&) with 2 inputs: the output is 1 while every input is 1. An open input reads 0."
+                "de": "UND-Gatter (&): der Ausgang ist 1, solange alle Eingänge 1 sind. Ein offener Eingang liest 0. Es hat 2 bis 8 Eingänge: + und - fügen auf dem Blatt einen hinzu oder entfernen einen, oder die Anzahl wird in den Eigenschaften gesetzt.",
+                "en": "AND gate (&): the output is 1 while every input is 1. An open input reads 0. It has 2 to 8 inputs: + and - add or remove one on the sheet, or set the count in Properties."
             },
             "drives": "",
             "id": "dc4a3fa8-078f-5b19-a4d6-dd0f7fd00462",
             "kind": "part",
             "name": {
-                "de": "UND (2 Eingänge)",
-                "en": "AND (2 inputs)"
+                "de": "UND",
+                "en": "AND"
             },
             "nextId": 4,
             "parameters": [
@@ -1265,6 +1304,7 @@
                     "y": 0
                 }
             ],
+            "revision": 2,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1742,7 +1782,8 @@
     "properties": {
         "author": "CircuitSimulator",
         "modified": "2026-11-28T00:00:00Z",
-        "title": "Logic gates"
+        "title": "Logic gates",
+        "titleBlock": "compact"
     },
     "root": "6c0a1f3e-2d08-4b6e-9c1a-209000000001",
     "tests": [
