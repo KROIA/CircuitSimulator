@@ -275,7 +275,8 @@ private:
 	// revision (an embedded copy with an origin differs only by it, and the origin names that revision), so no example
 	// offers "a newer version in the library" when it is opened, and file.updateDefinitions has nothing to replace.
 	// Until T-236 re-syncs the examples, a copy may be older than the library's part when each newer revision is a
-	// T-230 symbol revision (NC blade crossing the fixed contact, no contactor arc on the main contacts).
+	// T-230 symbol revision (NC blade crossing the fixed contact, no contactor arc on the main contacts) or the T-234
+	// revision of the AND, OR, NAND and NOR (2 to 8 inputs instead of the variants with 3 and 4 inputs).
 	TEST_FUNCTION(examplePartsEqualLibrary)
 	{
 		TEST_START;
@@ -313,7 +314,8 @@ private:
 						if (note.revision > own.revision)
 							symbolOnly = symbolOnly && note.text.count("en") &&
 										 (note.text.at("en").startsWith(QStringLiteral("The break contact is drawn with the moving and the fixed contact crossing")) ||
-										  note.text.at("en").startsWith(QStringLiteral("No contactor mark (semicircle)")));
+										  note.text.at("en").startsWith(QStringLiteral("No contactor mark (semicircle)")) ||
+										  note.text.at("en").startsWith(QStringLiteral("Takes 2 to 8 inputs")));
 					TEST_ASSERT_M(symbolOnly, path.toStdString() + ": part " + id.toString().toStdString() + " older than the library's");
 					pending = true;
 					continue;

@@ -111,8 +111,8 @@ namespace CircuitSimulator
 	//   properties.note                  info note of the last successful edit (edit.unusualTag); hidden otherwise
 	//   properties.tag                   QLineEdit, device tag
 	//   properties.boundTo               QComboBox, item data = device id (0 = unbound)
-	//   properties.inputs                QSpinBox, the input count of a logic gate with input variants (T-201); runs
-	//                                    edit.setInputs
+	//   properties.inputs                QSpinBox, the input count (2 to 8) of an AND, OR, NAND or NOR gate (T-234);
+	//                                    runs edit.setInputs
 	//   properties.settingRange          QComboBox, the setting range of a part with setting-range variants (motor
 	//                                    protection switch, I-040), item data = maximum in A; runs edit.setSettingRange
 	//   properties.parameter.<key>       QCheckBox (boolean), QComboBox (choices; editable for numbers) or QLineEdit

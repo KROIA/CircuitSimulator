@@ -90,7 +90,8 @@ namespace CircuitSimulator
 			{ "edit.noContactList", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has no contacts to add or remove; only pushbuttons, switches and position switches do.") },	// T-221
 			{ "edit.contactCount", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 can have 1 to %2 contacts.") },
 			{ "edit.lastContact", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 keeps at least one contact.") },
-			{ "edit.noInputVariant", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not available with %2 inputs.") },
+			{ "edit.noInputCount", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has no inputs to add or remove; only AND, OR, NAND and NOR gates do.") },	// T-234
+			{ "edit.inputCount", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 can have %2 to %3 inputs.") },
 			{ "edit.inputWired", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "Input %1:%2 is wired; remove its wires before removing the input.") },
 			{ "edit.terminalCollision",
 			  QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The terminal designation %1 is already used by another terminal of %2.") },

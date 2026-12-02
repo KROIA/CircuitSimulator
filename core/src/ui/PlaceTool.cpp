@@ -88,20 +88,12 @@ namespace CircuitSimulator
 			{ "ef90b1da-375f-5c10-8fcf-45a2b5781162", "" },		// Wattmeter 1~
 			{ "30336352-4a77-5c17-a913-b0b2915d0a02", "" },		// Multimeter
 			// The logic library (logic-basics.csim, T-198): gates, then the operating and display parts.
-			{ "dc4a3fa8-078f-5b19-a4d6-dd0f7fd00462", "" },		// AND (2 inputs)
-			{ "7b84d453-2292-5033-a6ec-7fcaf70cacdd", "" },		// AND (3 inputs)
-			{ "328a770c-7e33-53ca-bbb2-20281f3e77fd", "" },		// AND (4 inputs)
-			{ "46dd1f3e-7de6-5b51-9554-40a59dc5daf3", "" },		// OR (2 inputs)
-			{ "8d7a993b-4684-5ba8-9b89-816e43130c60", "" },		// OR (3 inputs)
-			{ "395683ff-4cb3-52c0-aabe-81f3bc8e6012", "" },		// OR (4 inputs)
+			{ "dc4a3fa8-078f-5b19-a4d6-dd0f7fd00462", "" },		// AND (2 to 8 inputs, T-234)
+			{ "46dd1f3e-7de6-5b51-9554-40a59dc5daf3", "" },		// OR (2 to 8 inputs, T-234)
 			{ "f4744d1e-60f4-5733-867c-121ae3c0b565", "" },		// XOR
 			{ "82f9f04a-2b17-5ed7-b6bd-4638659787ac", "" },		// NOT
-			{ "6f6f12e7-8c60-5b8b-9d84-4da93008186a", "" },		// NAND (2 inputs)
-			{ "aa381ff0-e3ea-5678-bf43-f51a15d63fd1", "" },		// NAND (3 inputs)
-			{ "762cff4a-9fd9-5b21-868c-de5efc80b35d", "" },		// NAND (4 inputs)
-			{ "41820f90-96d7-5661-8c08-95b09234df51", "" },		// NOR (2 inputs)
-			{ "8675a67b-50f7-5cc8-a1dc-72f84d76afb8", "" },		// NOR (3 inputs)
-			{ "fe2a679e-e289-5a94-9ef4-9b21dc560d48", "" },		// NOR (4 inputs)
+			{ "6f6f12e7-8c60-5b8b-9d84-4da93008186a", "" },		// NAND (2 to 8 inputs, T-234)
+			{ "41820f90-96d7-5661-8c08-95b09234df51", "" },		// NOR (2 to 8 inputs, T-234)
 			{ "ff0191ab-5d91-5938-84e3-b69575d01dce", "" },		// Logic switch
 			{ "1b0c0a37-f190-5d18-990a-7c9ead700f5f", "" },		// Logic button
 			{ "7a2f8fec-e5a3-5a44-ab39-e919075cac80", "" },		// Constant
@@ -420,8 +412,9 @@ namespace CircuitSimulator
 	std::vector<const Definition*> PlaceTool::sortedParts(const Project& project)
 	{
 		std::vector<const Definition*> parts;
-		// Contact and setting-range variants are reached through their part's Properties row; a logic variant (a gate with
-		// more inputs, a clock with enable, T-198) has no such row, so it is listed as a part of its own.
+		// Contact and setting-range variants are reached through their part's Properties row; a logic variant (a clock with
+		// enable, T-198; a gate variant with more inputs a project embeds from before T-234) has no such row, so it is
+		// listed as a part of its own.
 		const auto logic = [&project](const Definition& part) {
 			const std::vector<PinDecl> pins = pinsOf(project, part);
 			return std::any_of(pins.begin(), pins.end(), [](const PinDecl& pin) { return pin.domain == Keys::kLogic; });

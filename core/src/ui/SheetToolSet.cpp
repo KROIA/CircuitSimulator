@@ -165,14 +165,15 @@ namespace CircuitSimulator
 			return part && isManualDriver(*part) && instance->device() != 0 ? instance : nullptr;
 		};
 		m_hub.setEnabledCondition(QStringLiteral("tool.linkContacts"), [manualDriver]() { return manualDriver() != nullptr; });
-		// + and - (T-221): a selected pushbutton, switch or position switch gets a contact more or less.
+		// + and - (T-221): a selected pushbutton, switch or position switch gets a contact more or less; a selected AND,
+		// OR, NAND or NOR gate an input (T-234).
 		const auto contactListSelected = [this]() {
 			const CommandContext& context = m_session.context();
 			const Definition* block = context.project.definition(context.block);
 			return block && std::any_of(context.selection.begin(), context.selection.end(), [&context, block](Id id) {
 				const Instance* instance = block->instance(id);
 				const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
-				return part && takesContactList(*part);
+				return part && (takesContactList(*part) || takesInputCount(*part));
 			});
 		};
 		m_hub.setEnabledCondition(QStringLiteral("edit.addContact"), contactListSelected);

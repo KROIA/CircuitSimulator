@@ -22,12 +22,12 @@ namespace LogicLibraryTestHelpers
 
 	const QString kLogicLibraryPath = QStringLiteral(":/library/logic-basics.csim");
 
-	// The part types of the library by category, in Insert-tab order; the variants follow their base part.
+	// The part types of the library by category, in Insert-tab order; the variants follow their base part. The gates
+	// have no input-count variants since T-234 (an instance sets its own count).
 	inline const std::vector<std::pair<const char*, std::vector<const char*>>>& logicCategories()
 	{
 		static const std::vector<std::pair<const char*, std::vector<const char*>>> categories = {
-			{ "logic.gates", { "logic_and2", "logic_and3", "logic_and4", "logic_or2", "logic_or3", "logic_or4", "logic_xor2", "logic_not",
-							   "logic_nand2", "logic_nand3", "logic_nand4", "logic_nor2", "logic_nor3", "logic_nor4" } },
+			{ "logic.gates", { "logic_and2", "logic_or2", "logic_xor2", "logic_not", "logic_nand2", "logic_nor2" } },
 			{ "logic.operate", { "logic_switch", "logic_button", "logic_const_bit", "logic_const_int", "logic_const_real", "logic_clock",
 								 "logic_clock_en", "logic_indicator", "logic_display_int", "logic_display_real" } },
 			{ "logic.io", { "logic_di", "logic_do", "logic_relay", "logic_ai", "logic_ao" } },	// T-200
@@ -59,7 +59,7 @@ namespace LogicLibraryTestHelpers
 		return valueOf(simulation, project, QString::fromLatin1(notation));
 	}
 
-	// The gate type, its kind and its number of inputs.
+	// The gate type, its kind and its number of inputs (an AND, OR, NAND or NOR with 3 or 4 sets Instance::inputs).
 	struct GateType
 	{
 		const char* type;
@@ -72,13 +72,13 @@ namespace LogicLibraryTestHelpers
 		std::vector<GateType> gates;
 		const std::pair<const char*, QString> families[] = { { "and", Keys::kAnd }, { "or", Keys::kOr }, { "nand", Keys::kNand }, { "nor", Keys::kNor } };
 		static std::vector<std::string> names;	// keeps the type strings alive
-		names.reserve(16);
+		names.reserve(4);
 		for (const auto& [family, kind] : families)
+		{
+			names.push_back(std::string("logic_") + family + "2");
 			for (int inputs = 2; inputs <= 4; ++inputs)
-			{
-				names.push_back(std::string("logic_") + family + std::to_string(inputs));
 				gates.push_back({ names.back().c_str(), kind, inputs });
-			}
+		}
 		gates.push_back({ "logic_xor2", Keys::kXor, 2 });
 		gates.push_back({ "logic_not", Keys::kNot, 1 });
 		return gates;
@@ -179,7 +179,7 @@ private:
 		}
 	}
 
-	// The library holds 61 parts: 14 gates (8 of them input-count variants), 10 operating and display parts (the clock
+	// The library holds 53 parts: 6 gates (T-234: no input-count variants), 10 operating and display parts (the clock
 	// with enable a variant of the clock), 5 electrical/logic bridges (T-200) and 32 IEC function blocks (T-199), every one compiles: each behaviour is
 	// simulated and pin rule satisfied. Only a bridge has electrical pins; it has one logic pin, the last.
 	TEST_FUNCTION(libraryLoads)
@@ -192,7 +192,7 @@ private:
 		Project library;
 		Diagnostic error;
 		TEST_ASSERT_M(loadProject(kLogicLibraryPath, library, error), describe(error));
-		TEST_COMPARE(library.definitions().size(), std::size_t(61));
+		TEST_COMPARE(library.definitions().size(), std::size_t(53));
 		TEST_COMPARE(library.properties.title, QString("Logic basics"));
 		const QStringList behaviours = { Keys::kGate,	   Keys::kClock,   Keys::kConstant, Keys::kLogicSwitch, Keys::kIndicator,	Keys::kDisplay, Keys::kBridge,
 										 Keys::kTimer,	   Keys::kCounter, Keys::kFlipFlop, Keys::kEdge,		Keys::kCompare,		Keys::kArithmetic, Keys::kConvert };
@@ -249,7 +249,8 @@ private:
 
 	// Names and descriptions in both languages, the categories and their names, the device tag letters (IEC 81346-2:
 	// gates, bridges and IEC blocks K, switch and button S, indicator and displays P, clocks G, constants none), revision 1 (the
-	// constants revision 2 with a note in both languages: their device tag moved above the box, I-057), the variants.
+	// constants revision 2 with a note in both languages: their device tag moved above the box, I-057; the AND, OR, NAND
+	// and NOR revision 2: 2 to 8 inputs, T-234), the variants.
 	TEST_FUNCTION(metadata)
 	{
 		TEST_START;
@@ -280,7 +281,7 @@ private:
 					problems += std::string("\n  name or description of ") + type;
 				// The relay output revision 2 too: its contact mirror below left of the terminals (T-224).
 				const bool constant = part->behaviour == Keys::kConstant;
-				const bool second = constant || std::string(type) == "logic_relay";
+				const bool second = constant || std::string(type) == "logic_relay" || takesInputCount(*part);
 				if (part->revision != (second ? 2 : 1))
 					problems += std::string("\n  revision of ") + type;
 				if (second && (part->changeNotes.size() != 1 || part->changeNotes.front().revision != 2 || !both(part->changeNotes.front().text)))
@@ -304,17 +305,19 @@ private:
 		}
 		TEST_COMPARE(parts, library.definitions().size());
 		TEST_ASSERT_M(problems.empty(), "logic library metadata:" + problems);
-		TEST_COMPARE(localized(library.definition(stableId("logic_and2"))->name, "de"), QString::fromUtf8("UND (2 Eing\xc3\xa4nge)"));
+		TEST_COMPARE(localized(library.definition(stableId("logic_and2"))->name, "de"), QString("UND"));
 		TEST_COMPARE(localized(library.definition(stableId("logic_and2"))->categoryName, "en"), QString("Gates"));
 		TEST_COMPARE(localized(library.definition(stableId("logic_switch"))->categoryName, "de"), QString("Bedienen und Anzeigen"));
-		// Variants: the gates with 3 and 4 inputs of the 2-input gate, the clock with enable of the clock.
+		// Variants: the clock with enable of the clock. The AND, OR, NAND and NOR take an input count (T-234) and have no
+		// variants; XOR and NOT take none.
 		for (const char* family : { "and", "or", "nand", "nor" })
 		{
-			const QUuid base = stableId((std::string("logic_") + family + "2").c_str());
-			TEST_ASSERT(library.definition(base)->variantOf.isNull());
+			const Definition* base = library.definition(stableId((std::string("logic_") + family + "2").c_str()));
+			TEST_ASSERT(base->variantOf.isNull() && takesInputCount(*base) && ownInputs(*base) == 2);
 			for (int inputs = 3; inputs <= 4; ++inputs)
-				TEST_ASSERT(library.definition(stableId((std::string("logic_") + family + std::to_string(inputs)).c_str()))->variantOf == base);
+				TEST_ASSERT(library.definition(stableId((std::string("logic_") + family + std::to_string(inputs)).c_str())) == nullptr);
 		}
+		TEST_ASSERT(!takesInputCount(*library.definition(stableId("logic_xor2"))) && !takesInputCount(*library.definition(stableId("logic_not"))));
 		TEST_ASSERT(library.definition(stableId("logic_clock_en"))->variantOf == stableId("logic_clock"));
 		// Toggle and hold.
 		const auto modeOf = [&](const char* type) {
@@ -349,7 +352,7 @@ private:
 			for (int bits = 0; bits < (1 << gate.inputs); ++bits)
 			{
 				Row row{ QStringLiteral("K%1").arg(rows.size() + 1), gate.kind, {} };
-				parts.push_back({ gate.type, 30, y, row.tag });
+				parts.push_back({ gate.type, 30, y, row.tag, {}, gate.inputs > 2 ? gate.inputs : 0 });
 				for (int k = 1; k <= gate.inputs; ++k)
 				{
 					const bool one = bits & (1 << (k - 1));
@@ -407,11 +410,11 @@ private:
 			}
 		}
 		TEST_ASSERT_M(problems.empty(), "variants:" + problems);
-		// The four-input AND: inputs at y -1, 1, 3, 5 (IN1 to IN4 top to bottom, top-aligned), OUT at (3, 0).
-		const Definition* and4 = library.definition(stableId("logic_and4"));
+		// The AND with four inputs (T-234): inputs at y -1, 1, 3, 5 (IN1 to IN4 top to bottom, top-aligned), OUT at (3, 0).
+		const Definition and4 = withInputs(*library.definition(stableId("logic_and2")), 4);
 		std::vector<int> ys;
 		for (const char* name : { "IN1", "IN2", "IN3", "IN4" })
-			for (const PinDecl& pin : and4->pins())
+			for (const PinDecl& pin : and4.pins())
 				if (pin.name == name)
 					ys.push_back(pin.position.y());
 		TEST_ASSERT(ys == (std::vector<int>{ -1, 1, 3, 5 }));
@@ -668,7 +671,7 @@ private:
 		for (const Definition* part : PlaceTool::sortedParts(library))
 			got.push_back(part->id());
 		TEST_ASSERT(got == want);
-		TEST_COMPARE(PlaceTool::categoryName(*library.definition(stableId("logic_or3")), "en"), QString("Gates"));
+		TEST_COMPARE(PlaceTool::categoryName(*library.definition(stableId("logic_or2")), "en"), QString("Gates"));
 		TEST_COMPARE(PlaceTool::categoryName(*library.definition(stableId("logic_display_real")), "de"), QString("Bedienen und Anzeigen"));
 		const Project electrical = loadOrEmpty(kLibraryPath);
 		for (const Definition* part : PlaceTool::sortedParts(electrical))

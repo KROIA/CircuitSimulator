@@ -340,8 +340,9 @@ private:
 			rows.push_back(row);
 			y += 12;
 		}
-		// The C7 list: 22 gates (with variants), 8 operating and display parts, 26 IEC blocks.
-		TEST_ASSERT_M(rows.size() >= 56u, std::to_string(rows.size()) + " logic part kinds");
+		// The C7 list: 14 gates (AND, OR, NAND and NOR with 2 to 8 inputs since T-234), 8 operating and display parts, 26
+		// IEC blocks.
+		TEST_ASSERT_M(rows.size() >= 48u, std::to_string(rows.size()) + " logic part kinds");
 
 		TEST_ASSERT(M4AcceptanceTestHelpers::startSimulation(window));
 		TEST_ASSERT(advance(window, 0.05));

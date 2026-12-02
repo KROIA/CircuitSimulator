@@ -78,6 +78,10 @@
 // list of its own (the edit commands drop a list equal to the part's own contacts), so files without it keep their
 // bytes. Another count is file.invalid, another text file.unsupported. A part that takes no list keeps it unused.
 // Older readers keep it as an unknown key and show the part's own contacts.
+// Gate inputs (T-234, D-073, additive in version 2): an instance's `inputs` (a whole number, kMinInputs to kMaxInputs)
+// is the input count of an AND, OR, NAND or NOR gate; written only when not 0 (the edit commands store a count equal to
+// the gate's own as 0), so files without it keep their bytes. Another value is file.invalid. A part that takes no input
+// count keeps it unused. Older readers keep it as an unknown key and show the part's own inputs.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include "model/Wires.h"
@@ -991,6 +995,9 @@ namespace CircuitSimulator
 					instance.contacts.push_back(*type);
 				}
 			}
+			// T-234: the input count of a gate (optional).
+			if (const Node inputs = node["inputs"]; inputs.present())
+				instance.inputs = int(inputs.integer(kMinInputs, kMaxInputs));
 			return instance;	// the caller reads id and device, then the extras
 		}
 
@@ -1745,6 +1752,8 @@ namespace CircuitSimulator
 					contacts.append(contactTypeName(normallyOpen));
 				object["contacts"] = contacts;
 			}
+			if (instance.inputs != 0)	// T-234: only an instance with its own input count, so older files keep their bytes
+				object["inputs"] = instance.inputs;
 			return withExtras(object, instance.extra);
 		}
 

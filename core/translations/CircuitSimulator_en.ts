@@ -1530,6 +1530,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>%1 has no inputs to add or remove; only AND, OR, NAND and NOR gates do.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 can have %2 to %3 inputs.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The terminal designation %1 is already used by another terminal of %2.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2100,10 +2108,6 @@
     </message>
     <message>
         <source>wire #%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not available with %2 inputs.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3212,6 +3216,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Inputs of this gate, down the left side of its symbol. + and - add or remove one on the sheet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 to %2 A</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3561,10 +3569,6 @@
     </message>
     <message>
         <source>Inputs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Inputs of this gate</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -5860,6 +5864,26 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Adds a contact to pushbuttons and switches, of the type of their last one, and an input to logic gates, in one step (at most 8).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Contact or Input</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the last contact of pushbuttons and switches and the last input of logic gates in one step; one contact and two inputs stay, and a wired one refuses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Contact or Input</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the number of inputs of logic gates in one step (2 to 8); a wired input that would go refuses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Set Setting Range</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7388,27 +7412,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sets the number of inputs of logic gates in one step; a wired input that would go refuses it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Set Inputs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Adds a contact to pushbuttons and switches, of the type of their last one, in one step (at most 8).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add Contact</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Removes the last contact of pushbuttons and switches in one step; one stays, and a wired contact refuses it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove Contact</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

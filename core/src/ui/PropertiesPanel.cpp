@@ -1203,24 +1203,25 @@ namespace CircuitSimulator
 			form->addRow(tr("Contacts"), contacts);
 			addEditor(contacts);
 		}
-		// Inputs (T-201, D-065 Q4): a gate with input variants shows its input count; a change runs edit.setInputs, which
-		// swaps the instance to the variant with that many inputs (IN1, IN2 and OUT stay where they are).
-		if (const std::vector<InputVariant> variants = inputVariants(project, m_session.context().libraries, *definition); !variants.empty())
+		// Inputs (T-234, D-073): an AND, OR, NAND or NOR gate shows its input count (2 to 8); a change runs edit.setInputs,
+		// which adds or removes inputs at the bottom of its symbol. Each change is one undo step.
+		if (own && takesInputCount(*own))
 		{
 			if (!header)
 				form->addRow(sectionLabel(tr("Parameters"), parent));
 			header = true;
 			QSpinBox* inputs = new QSpinBox(parent);
 			inputs->setObjectName(QStringLiteral("properties.inputs"));
-			inputs->setRange(variants.front().inputs, variants.back().inputs);
-			inputs->setValue(inputCount(project, *definition));
+			inputs->setRange(kMinInputs, kMaxInputs);
+			inputs->setValue(inputsOf(*own, instance));
 			inputs->setKeyboardTracking(false);
-			inputs->setToolTip(tr("Inputs of this gate"));
+			inputs->setToolTip(tr("Inputs of this gate, down the left side of its symbol. + and - add or remove one on the sheet."));
 			connect(inputs, &QSpinBox::valueChanged, this, [this, id](int count) {
-				const Definition* now = m_session.context().project.definition(m_session.context().block);
-				const Instance* current = now ? now->instance(id) : nullptr;
-				const Definition* part = current ? m_session.context().project.definitionOf(*current) : nullptr;
-				if (part && count != inputCount(m_session.context().project, *part))
+				const Project& now = m_session.context().project;
+				const Definition* block = now.definition(m_session.context().block);
+				const Instance* current = block ? block->instance(id) : nullptr;
+				const Definition* part = current ? now.definition(current->definition) : nullptr;
+				if (part && count != inputsOf(*part, *current))
 					edit(QStringLiteral("edit.setInputs"), { { "instance", QVariantList{ qulonglong(id) } }, { "inputs", count } });
 			});
 			form->addRow(tr("Inputs"), inputs);

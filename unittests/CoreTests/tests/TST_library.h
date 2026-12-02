@@ -70,6 +70,7 @@ namespace LibraryTestHelpers
 		int y;
 		QString tag;
 		std::map<QString, ParameterValue> parameters = {};
+		int inputs = 0;	// Instance::inputs of a gate (T-234); 0: its own
 	};
 
 	// One straight wire from (x1, y1) to (x2, y2).
@@ -112,6 +113,7 @@ namespace LibraryTestHelpers
 			instance.definition = stableId(part.type);
 			instance.position = QPoint(part.x, part.y);
 			instance.parameters = part.parameters;
+			instance.inputs = part.inputs;
 			const Id id = root.addInstance(sheet, instance);
 			if (part.tag.isEmpty())
 				continue;

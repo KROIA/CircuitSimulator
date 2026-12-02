@@ -2,7 +2,7 @@
 // @brief Logic visuals in the window (T-201): a clock into a NOT gate K1 onto an indicator, simulated. Hovering K1's
 // output wire shows the net's type and value; the Properties panel of K1 has live rows for its logic pins; the operate
 // tool's menu adds K1.OUT to the Scope, whose lane is a logic bit lane that toggles with the clock. The Inputs row of an
-// AND gate switches it to its 3-input variant. Unthreaded; sim.advance drives the time; no sleeps; menus are built and
+// AND gate and the + and - keys on an OR gate set its input count (T-234). Unthreaded; sim.advance drives the time; no sleeps; menus are built and
 // deleted, never shown; no dialog opens.
 #pragma once
 
@@ -10,6 +10,7 @@
 #include "UnitTest.h"
 #include "UnitTest_Gui.h"
 #include "ForeignInputGuard.h"
+#include "KeyRouting.h"
 #include "tests/ParityHelpers.h"
 #include "tests/TST_logicParts.h"
 #include "tests/TST_m3Helpers.h"
@@ -17,6 +18,7 @@
 #include "render/TraceRenderer.h"
 #include "ui/OperateTool.h"
 #include "ui/ScopePanel.h"
+#include <QAction>
 #include <QApplication>
 #include <QLabel>
 #include <QMenu>
@@ -28,6 +30,7 @@ namespace LogicVisualsUiTestHelpers
 
 	inline const QString kClock = QStringLiteral("e0af91b9-a046-5fdb-8b90-1bcec2f01542");
 	inline const QString kNot = QStringLiteral("82f9f04a-2b17-5ed7-b6bd-4638659787ac");
+	inline const QString kOr = QStringLiteral("46dd1f3e-7de6-5b51-9554-40a59dc5daf3");
 
 	inline Id place(ProjectSession& session, const QString& definition, int x, int y)
 	{
@@ -41,6 +44,25 @@ namespace LogicVisualsUiTestHelpers
 		const Instance* placed = block ? block->instance(instance) : nullptr;
 		return placed ? context.project.definition(placed->definition) : nullptr;
 	}
+
+	// The input count stored at `instance` (T-234; 0: the gate's own), -1 when there is none.
+	inline int inputsAt(MainWindow& window, Id instance)
+	{
+		const CommandContext& context = window.session().context();
+		const Definition* block = context.project.definition(context.block);
+		const Instance* placed = block ? block->instance(instance) : nullptr;
+		return placed ? placed->inputs : -1;
+	}
+
+	// The pins of the part `instance` shows (Project::definitionOf).
+	inline std::size_t shownPins(MainWindow& window, Id instance)
+	{
+		const CommandContext& context = window.session().context();
+		const Definition* block = context.project.definition(context.block);
+		const Instance* placed = block ? block->instance(instance) : nullptr;
+		const Definition* part = placed ? context.project.definitionOf(*placed) : nullptr;
+		return part ? part->pins().size() : 0;
+	}
 }
 
 class TST_logicVisualsUi : public UnitTest::Test
@@ -52,6 +74,7 @@ public:
 	{
 		ADD_TEST(TST_logicVisualsUi::hoverPropertiesAndScope);
 		ADD_TEST(TST_logicVisualsUi::inputsRow);
+		ADD_TEST(TST_logicVisualsUi::plusMinusKeys);
 	}
 
 private:
@@ -151,7 +174,8 @@ private:
 		QApplication::processEvents();
 	}
 
-	// An AND (2 inputs) selected: Properties shows Inputs 2 (2 to 4); 3 makes it the AND (3 inputs) of the library.
+	// An AND selected: Properties shows Inputs 2 (2 to 8); 5 gives the gate 5 inputs (Instance::inputs, the definition
+	// stays the library's AND) in one undo step; undo returns to 2.
 	TEST_FUNCTION(inputsRow)
 	{
 		TEST_START;
@@ -180,17 +204,73 @@ private:
 			return;
 		TEST_COMPARE(inputs->value(), 2);
 		TEST_COMPARE(inputs->minimum(), 2);
-		TEST_COMPARE(inputs->maximum(), 4);
-		inputs->setValue(3);
+		TEST_COMPARE(inputs->maximum(), 8);
+		const int steps = session.undoStack().count();
+		inputs->setValue(5);
 		QApplication::processEvents();
+		TEST_COMPARE(inputsAt(window, gate), 5);
+		TEST_COMPARE(shownPins(window, gate), std::size_t(6));
 		const Definition* part = partOf(window, gate);
-		TEST_ASSERT(part != nullptr && part->id() == QUuid::fromString(LogicPartsTestHelpers::kAnd3));
+		TEST_ASSERT(part != nullptr && part->id() == QUuid::fromString(LogicPartsTestHelpers::kAnd2));
+		TEST_COMPARE(session.undoStack().count(), steps + 1);
+		TEST_COMPARE(session.undoStack().text(steps), QString("edit.setInputs"));
 		inputs = UnitTest::Gui::find<QSpinBox>("properties.inputs");
-		TEST_ASSERT(inputs != nullptr && inputs->value() == 3);
+		TEST_ASSERT(inputs != nullptr && inputs->value() == 5);
 		TEST_ASSERT(session.run(QStringLiteral("edit.undo")).ok);
 		QApplication::processEvents();
-		part = partOf(window, gate);
-		TEST_ASSERT(part != nullptr && part->id() == QUuid::fromString(LogicPartsTestHelpers::kAnd2));
+		TEST_COMPARE(inputsAt(window, gate), 0);
+		TEST_COMPARE(shownPins(window, gate), std::size_t(3));
+		inputs = UnitTest::Gui::find<QSpinBox>("properties.inputs");
+		TEST_ASSERT(inputs != nullptr && inputs->value() == 2);
+		session.setSelection({});
+		QApplication::processEvents();
+	}
+
+	// + and - on the sheet (edit.addContact, edit.removeContact) step a selected OR gate's inputs: enabled for it, +
+	// twice gives 4 inputs, - once 3, three undo steps; a NOT gate selected leaves them disabled.
+	TEST_FUNCTION(plusMinusKeys)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace M3TestHelpers;
+		using namespace LogicVisualsUiTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+
+		MainWindow window;
+		ProjectSession& session = window.session();
+		session.setThreaded(false);
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		TEST_ASSERT(clickRibbon(QStringLiteral("ribbon.tab.file"), QStringLiteral("file.new")));
+		const Id gate = place(session, kOr, 20, 10);
+		const Id inverter = place(session, kNot, 20, 30);
+		TEST_ASSERT(gate != 0 && inverter != 0);
+		QAction* add = window.actionHub().action(QStringLiteral("edit.addContact"));
+		QAction* remove = window.actionHub().action(QStringLiteral("edit.removeContact"));
+		TEST_ASSERT(add && remove);
+		if (!add || !remove)
+			return;
+		session.setSelection({ inverter });
+		QApplication::processEvents();
+		TEST_ASSERT(!add->isEnabled() && !remove->isEnabled());
+
+		session.setSelection({ gate });
+		QApplication::processEvents();
+		TEST_ASSERT(add->isEnabled() && remove->isEnabled());
+		const int steps = session.undoStack().count();
+		TEST_ASSERT(KeyRoutingTestHelpers::realKeyClick(window, window.sheetView(), Qt::Key_Plus));
+		TEST_ASSERT(KeyRoutingTestHelpers::realKeyClick(window, window.sheetView(), Qt::Key_Plus));
+		TEST_COMPARE(inputsAt(window, gate), 4);
+		TEST_COMPARE(shownPins(window, gate), std::size_t(5));
+		QSpinBox* inputs = UnitTest::Gui::find<QSpinBox>("properties.inputs");
+		TEST_ASSERT(inputs != nullptr && inputs->value() == 4);
+		TEST_ASSERT(KeyRoutingTestHelpers::realKeyClick(window, window.sheetView(), Qt::Key_Minus));
+		TEST_COMPARE(inputsAt(window, gate), 3);
+		TEST_COMPARE(session.undoStack().count(), steps + 3);
+		TEST_COMPARE(session.undoStack().text(steps), QString("edit.addContact"));
+		TEST_COMPARE(session.undoStack().text(steps + 2), QString("edit.removeContact"));
+		TEST_ASSERT(session.context().selection == std::vector<Id>{ gate });
+		session.setSelection({});
+		QApplication::processEvents();
 	}
 };
 

@@ -19,7 +19,7 @@ namespace LogicPartsTestHelpers
 
 	// stableId of the logic library's part types (logic-basics.csim).
 	inline const QString kAnd2 = QStringLiteral("dc4a3fa8-078f-5b19-a4d6-dd0f7fd00462");
-	inline const QString kAnd3 = QStringLiteral("7b84d453-2292-5033-a6ec-7fcaf70cacdd");
+	inline const QString kAnd3 = QStringLiteral("7b84d453-2292-5033-a6ec-7fcaf70cacdd");	// removed by T-234
 	inline const QString kLogicSwitch = QStringLiteral("ff0191ab-5d91-5938-84e3-b69575d01dce");
 	inline const QString kIndicator = QStringLiteral("e830ec5c-857b-5c97-9599-3bb8ec78a181");
 	inline const QString kClockEnable = QStringLiteral("4f7a1623-3025-5076-819c-59993b1ed5f3");
@@ -67,7 +67,8 @@ public:
 
 private:
 	// The window loads both standard libraries; the browser lists the logic parts in the Logic group, in the categories
-	// Gates and Operating and display; the logic variants (AND with 3 inputs, clock with enable) have tiles and actions.
+	// Gates and Operating and display; the logic variant (clock with enable) has a tile and an action. The AND has no
+	// variants since T-234.
 	TEST_FUNCTION(browserShowsLogicParts)
 	{
 		TEST_START;
@@ -80,7 +81,8 @@ private:
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(window.session().context().libraries.size() >= 2);
 		TEST_ASSERT(showPanel(window, QStringLiteral("library")));
-		for (const QString& part : { kAnd2, kAnd3, kLogicSwitch, kIndicator, kClockEnable })
+		TEST_ASSERT(window.componentBrowser().tile(kAnd3) == nullptr);
+		for (const QString& part : { kAnd2, kLogicSwitch, kIndicator, kClockEnable })
 		{
 			QToolButton* tile = window.componentBrowser().tile(part);
 			TEST_ASSERT_M(tile != nullptr, "tile " + part.toStdString());

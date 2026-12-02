@@ -1530,6 +1530,14 @@
         <translation>%1 behält mindestens einen Kontakt.</translation>
     </message>
     <message>
+        <source>%1 has no inputs to add or remove; only AND, OR, NAND and NOR gates do.</source>
+        <translation>%1 hat keine Eingänge zum Hinzufügen oder Entfernen; das haben nur UND-, ODER-, NAND- und NOR-Gatter.</translation>
+    </message>
+    <message>
+        <source>%1 can have %2 to %3 inputs.</source>
+        <translation>%1 kann %2 bis %3 Eingänge haben.</translation>
+    </message>
+    <message>
         <source>The terminal designation %1 is already used by another terminal of %2.</source>
         <translation>Die Anschlussbezeichnung %1 wird bereits von einem anderen Anschluss von %2 verwendet.</translation>
     </message>
@@ -2101,10 +2109,6 @@
     <message>
         <source>wire #%1</source>
         <translation>Leitung #%1</translation>
-    </message>
-    <message>
-        <source>%1 is not available with %2 inputs.</source>
-        <translation>%1 gibt es nicht mit %2 Eingängen.</translation>
     </message>
     <message>
         <source>Input %1:%2 is wired; remove its wires before removing the input.</source>
@@ -3212,6 +3216,10 @@
         <translation>Kontakt %1</translation>
     </message>
     <message>
+        <source>Inputs of this gate, down the left side of its symbol. + and - add or remove one on the sheet.</source>
+        <translation>Eingänge dieses Gatters, links am Symbol untereinander. + und - fügen auf dem Blatt einen hinzu oder entfernen einen.</translation>
+    </message>
+    <message>
         <source>%1 to %2 A</source>
         <translation>%1 bis %2 A</translation>
     </message>
@@ -3562,10 +3570,6 @@
     <message>
         <source>Inputs</source>
         <translation>Eingänge</translation>
-    </message>
-    <message>
-        <source>Inputs of this gate</source>
-        <translation>Eingänge dieses Gatters</translation>
     </message>
 </context>
 <context>
@@ -5860,6 +5864,26 @@
         <translation>Kontakte setzen</translation>
     </message>
     <message>
+        <source>Adds a contact to pushbuttons and switches, of the type of their last one, and an input to logic gates, in one step (at most 8).</source>
+        <translation>Fügt Tastern und Schaltern einen Kontakt vom Typ ihres letzten und Logikgattern einen Eingang hinzu, in einem Schritt (höchstens 8).</translation>
+    </message>
+    <message>
+        <source>Add Contact or Input</source>
+        <translation>Kontakt oder Eingang hinzufügen</translation>
+    </message>
+    <message>
+        <source>Removes the last contact of pushbuttons and switches and the last input of logic gates in one step; one contact and two inputs stay, and a wired one refuses it.</source>
+        <translation>Entfernt den letzten Kontakt von Tastern und Schaltern und den letzten Eingang von Logikgattern in einem Schritt; ein Kontakt und zwei Eingänge bleiben, und ein verdrahteter verhindert es.</translation>
+    </message>
+    <message>
+        <source>Remove Contact or Input</source>
+        <translation>Kontakt oder Eingang entfernen</translation>
+    </message>
+    <message>
+        <source>Sets the number of inputs of logic gates in one step (2 to 8); a wired input that would go refuses it.</source>
+        <translation>Setzt die Anzahl Eingänge von Logikgattern in einem Schritt (2 bis 8); ein verdrahteter Eingang, der wegfallen würde, verhindert es.</translation>
+    </message>
+    <message>
         <source>Sets the setting range of motor protection switches and overload relays in one step; a current setting outside the new range is limited to it.</source>
         <translation>Setzt den Einstellbereich von Motorschutzschaltern und Motorschutzrelais in einem Schritt; eine Stromeinstellung außerhalb des neuen Bereichs wird auf ihn begrenzt.</translation>
     </message>
@@ -7388,28 +7412,8 @@
         <translation>Zeiger exportieren</translation>
     </message>
     <message>
-        <source>Sets the number of inputs of logic gates in one step; a wired input that would go refuses it.</source>
-        <translation>Setzt die Anzahl Eingänge von Logikgattern in einem Schritt; ein verdrahteter Eingang, der wegfallen würde, verhindert es.</translation>
-    </message>
-    <message>
         <source>Set Inputs</source>
         <translation>Eingänge setzen</translation>
-    </message>
-    <message>
-        <source>Adds a contact to pushbuttons and switches, of the type of their last one, in one step (at most 8).</source>
-        <translation>Fügt Tastern und Schaltern in einem Schritt einen Kontakt vom Typ ihres letzten hinzu (höchstens 8).</translation>
-    </message>
-    <message>
-        <source>Add Contact</source>
-        <translation>Kontakt hinzufügen</translation>
-    </message>
-    <message>
-        <source>Removes the last contact of pushbuttons and switches in one step; one stays, and a wired contact refuses it.</source>
-        <translation>Entfernt den letzten Kontakt von Tastern und Schaltern in einem Schritt; einer bleibt, und ein verdrahteter Kontakt verhindert es.</translation>
-    </message>
-    <message>
-        <source>Remove Contact</source>
-        <translation>Kontakt entfernen</translation>
     </message>
     <message>
         <source>Sets the contacts of pushbuttons and switches in one step: NO or NC each, 1 to 8; a wired contact that would go refuses it.</source>

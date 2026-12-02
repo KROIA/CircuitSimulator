@@ -1997,7 +1997,7 @@ private:
 		ProjectSession& session = window.session();
 		const Id s1 = M4TestHelpers::place(session, QStringLiteral("Logic switch"), 20, 21);
 		const Id s2 = M4TestHelpers::place(session, QStringLiteral("Logic switch"), 20, 27);
-		const Id k1 = M4TestHelpers::place(session, QStringLiteral("AND (2 inputs)"), 32, 24);
+		const Id k1 = M4TestHelpers::place(session, QStringLiteral("AND"), 32, 24);
 		const Id p1 = M4TestHelpers::place(session, QStringLiteral("Indicator"), 42, 24);
 		const Definition* root = rootBlock(window);
 		TEST_ASSERT(s1 && s2 && k1 && p1 && root);

@@ -719,8 +719,8 @@ namespace CircuitSimulator
 
 			// Contact lists (T-221, Review 3 item 12): contacts added, removed and typed in the one symbol of a pushbutton,
 			// switch or position switch. Without `instance` they act on the selected parts that take a contact list, so the
-			// + and - keys work on a mixed selection.
-			const auto contactInstances = [](CommandContext& context, const Args& args) -> std::optional<std::vector<Id>> {
+			// + and - keys work on a mixed selection. The keys also step the input count of a gate (T-234).
+			const auto contactInstances = [](CommandContext& context, const Args& args, bool gates = false) -> std::optional<std::vector<Id>> {
 				std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
 				if (!ids || args.contains(QStringLiteral("instance")))
 					return ids;
@@ -730,27 +730,29 @@ namespace CircuitSimulator
 				{
 					const Instance* instance = block ? block->instance(id) : nullptr;
 					const Definition* part = instance ? context.project.definition(instance->definition) : nullptr;
-					if (part && takesContactList(*part))
+					if (part && (takesContactList(*part) || (gates && takesInputCount(*part))))
 						listed.push_back(id);
 				}
 				return listed;
 			};
 			const ArgumentInfo contactInstance{ QStringLiteral("instance"), Type::Elements, false,
 												QStringLiteral("one or a list (id or notation S1, #17); default: the selected pushbuttons and switches") };
-			registry.add({ QStringLiteral("edit.addContact"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Adds a contact to pushbuttons and switches, of the type of their last one, in one step (at most 8).")),
-						   { contactInstance }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Add Contact")), QKeySequence(Qt::Key_Plus), {} },
+			const ArgumentInfo stepInstance{ QStringLiteral("instance"), Type::Elements, false,
+											 QStringLiteral("one or a list (id or notation S1, #17); default: the selected pushbuttons, switches and gates") };
+			registry.add({ QStringLiteral("edit.addContact"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Adds a contact to pushbuttons and switches, of the type of their last one, and an input to logic gates, in one step (at most 8).")),
+						   { stepInstance }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Add Contact or Input")), QKeySequence(Qt::Key_Plus), {} },
 						 {}, resolvingElements(QStringLiteral("edit.addContact"), [contactInstances](CommandContext& context, const Args& args) {
-							 const std::optional<std::vector<Id>> ids = contactInstances(context, args);
+							 const std::optional<std::vector<Id>> ids = contactInstances(context, args, true);
 							 if (!ids)
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.addContact"), QStringLiteral("instance") });
 							 return commitEdit(context, QStringLiteral("edit.addContact"), [&](Transaction& t) {
 								 return done(addContact(t, context.block, *ids));
 							 });
 						 }));
-			registry.add({ QStringLiteral("edit.removeContact"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Removes the last contact of pushbuttons and switches in one step; one stays, and a wired contact refuses it.")),
-						   { contactInstance }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Remove Contact")), QKeySequence(Qt::Key_Minus), {} },
+			registry.add({ QStringLiteral("edit.removeContact"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Removes the last contact of pushbuttons and switches and the last input of logic gates in one step; one contact and two inputs stay, and a wired one refuses it.")),
+						   { stepInstance }, kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Remove Contact or Input")), QKeySequence(Qt::Key_Minus), {} },
 						 {}, resolvingElements(QStringLiteral("edit.removeContact"), [contactInstances](CommandContext& context, const Args& args) {
-							 const std::optional<std::vector<Id>> ids = contactInstances(context, args);
+							 const std::optional<std::vector<Id>> ids = contactInstances(context, args, true);
 							 if (!ids)
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.removeContact"), QStringLiteral("instance") });
 							 return commitEdit(context, QStringLiteral("edit.removeContact"), [&](Transaction& t) {
@@ -777,10 +779,10 @@ namespace CircuitSimulator
 							 });
 						 }));
 
-			// Gate inputs (T-201, D-065 Q4): the instances place the member of their gate family with that many inputs.
-			registry.add({ QStringLiteral("edit.setInputs"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the number of inputs of logic gates in one step; a wired input that would go refuses it.")),
+			// Gate inputs (T-234, D-073): AND, OR, NAND and NOR gates get that many inputs in their one symbol.
+			registry.add({ QStringLiteral("edit.setInputs"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the number of inputs of logic gates in one step (2 to 8); a wired input that would go refuses it.")),
 						   { { QStringLiteral("instance"), Type::Elements, false, QStringLiteral("one or a list (id or notation K1, #17); default: the selection") },
-							 { QStringLiteral("inputs"), Type::Number, true, QStringLiteral("2 to the largest variant, e.g. 3") } },
+							 { QStringLiteral("inputs"), Type::Number, true, QStringLiteral("2 to 8, e.g. 3") } },
 						   kEdit, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Set Inputs")), {}, {} },
 						 {}, resolvingElements(QStringLiteral("edit.setInputs"), [](CommandContext& context, const Args& args) {
 							 const std::optional<std::vector<Id>> ids = elementsOf(context, args, QStringLiteral("instance"));
@@ -790,7 +792,7 @@ namespace CircuitSimulator
 							 if (requested < 1 || requested != std::floor(requested))
 								 return failure(QStringLiteral("command.badArgument"), { QStringLiteral("edit.setInputs"), QStringLiteral("inputs") });
 							 return commitEdit(context, QStringLiteral("edit.setInputs"), [&](Transaction& t) {
-								 return done(setInputCount(t, context.block, *ids, int(requested), context.libraries));
+								 return done(setInputCount(t, context.block, *ids, int(requested)));
 							 });
 						 }));
 
