@@ -1842,6 +1842,10 @@
         <translation>%2 ist aktuell: seine Bibliothek bietet keine neuere Revision.</translation>
     </message>
     <message>
+        <source>The Scope cannot show %1: it shows logic and boolean signals only; analog signals (potentials, currents, measured values) cannot be shown yet.</source>
+        <translation>Das Oszilloskop kann %1 nicht anzeigen: Es zeigt nur Logik- und Binärsignale; analoge Signale (Potenziale, Ströme, Messwerte) können noch nicht angezeigt werden.</translation>
+    </message>
+    <message>
         <source>%1 has no value.</source>
         <translation>%1 hat keinen Wert.</translation>
     </message>
@@ -7256,8 +7260,8 @@
         <translation>Zeitdiagramm exportieren</translation>
     </message>
     <message>
-        <source>Adds a signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a potential Q1.13; it shows the panel.</source>
-        <translation>Fügt dem Oszilloskop ein Signal als Spur hinzu, z. B. K1.output, M1.mode oder ein Potential Q1.13; das Oszilloskop wird angezeigt.</translation>
+        <source>Adds a logic or boolean signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a logic pin K2.OUT; it shows the panel. Analog signals are refused.</source>
+        <translation>Fügt dem Oszilloskop ein Logik- oder Binärsignal als Spur hinzu, z. B. K1.output, M1.mode oder einen Logikanschluss K2.OUT; das Oszilloskop wird angezeigt. Analoge Signale werden abgelehnt.</translation>
     </message>
     <message>
         <source>Add to Scope</source>

@@ -42,7 +42,8 @@ namespace CircuitSimulator
 		void check();
 		// A failed command (ActionHub::commandFailed): "<title> failed"; a failed sim.start shows the Messages panel.
 		void commandFailed(const QString& id, const CommandResult& result);
-		// Library files that fail to load (T-097): library.unreadable warnings in the Messages panel; none: nothing.
+		// Library files that fail to load (T-097): library.unreadable warnings in the Messages panel; none: nothing. Also
+		// the info that saved Scope lanes are not shown (T-231, scope.unsupportedSignal).
 		void reportUnreadable(const std::vector<Diagnostic>& diagnostics);
 
 	private:

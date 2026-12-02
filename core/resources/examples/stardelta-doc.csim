@@ -5015,10 +5015,6 @@
                 "name": "mode"
             },
             {
-                "instance": 29,
-                "name": "current"
-            },
-            {
                 "instance": 138,
                 "name": "tripped"
             }

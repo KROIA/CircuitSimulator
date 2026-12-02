@@ -1,7 +1,7 @@
 // @file TST_m5DoneWhen.h
 // @brief The M5 done-when through the GUI (T-174; M5 plan: "the star-delta example with motor protection: an
 // overload trips Q0 and the Scope shows star, delta and the trip").
-// (a) File > Open Example opens stardelta-doc with its eight saved Scope lanes; the run switches on F1 and Q0, S1
+// (a) File > Open Example opens stardelta-doc with its seven saved Scope lanes; the run switches on F1 and Q0, S1
 // starts in star, K1 changes over to delta; sim.setParameter raises M1.load to 1.5 and sim.advance runs on: Q0 trips
 // thermally about 200 s later, Q1, Q3 and K1 drop and the fault lamp P4 lights. The Scope's lanes read star, delta
 // and the trip; scope.export writes the SVG with them.
@@ -25,7 +25,7 @@ namespace M5DoneWhenTestHelpers
 {
 	using namespace CircuitSimulator;
 
-	const QStringList kSavedLanes = { "S1.closed", "Q1.output", "Q2.output", "Q3.output", "K1.output", "M1.mode", "M1.current", "Q0.tripped" };
+	const QStringList kSavedLanes = { "S1.closed", "Q1.output", "Q2.output", "Q3.output", "K1.output", "M1.mode", "Q0.tripped" };	// T-231: M1.current dropped (analog)
 
 	inline QVariant read(ProjectSession& session, const char* signal)
 	{

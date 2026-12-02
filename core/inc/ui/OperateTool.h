@@ -52,8 +52,8 @@ namespace CircuitSimulator
 	// a bound key as shortcut text: a toggle action (a mouse or key source in Toggle mode) runs sim.input {kind toggle};
 	// a momentary one is a short press, sim.input {value true} at the next step and {value false} at the shown frame's
 	// time + 0.2 s of simulated time (so it acts while paused and at any speed, and lands in the stimulus log; the
-	// document does not change). Then "Add to Scope" with the part's signals (the behaviour's, compile's
-	// behaviourSignals) and its logic pins (T-201: "K1.OUT", the pin's net), each running scope.add {signal} with its
+	// document does not change). Then "Add to Scope" with the part's signals the Scope can show (the behaviour's,
+	// compile's behaviourSignals, that are scopeable(): booleans and enumerations, T-231) and its logic pins (T-201: "K1.OUT", the pin's net), each running scope.add {signal} with its
 	// notation; "All Signals" adds them all. The menu itself
 	// operates nothing; a right click elsewhere, or on a part with neither, opens no menu.
 	// In edit mode, and on a view that shows no instance of the simulated tree (livePath is nullopt), it takes nothing.

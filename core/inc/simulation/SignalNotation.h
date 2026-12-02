@@ -67,4 +67,13 @@ namespace CircuitSimulator
 	// The shortest notation that resolves back to `ref`, in the stored spelling of tags and designations; empty when
 	// there is none (unknown ids, or a pin without a terminal designation).
 	CIRCUIT_SIMULATOR_API QString signalToText(const Project& project, const QUuid& root, const SignalRef& ref);
+
+	// Whether the Scope can show `ref`, resolved inside the block definition `root` (T-231, D-071): the net of a logic
+	// pin (a bit, or an int or real logic value drawn as a number lane), a device command, a boolean or enumeration
+	// signal of a part (behaviourSignalAnalog() false: on, closed, mode, cause, position, a display's value, ...) or a
+	// boolean action. Not (analog signals are not shown yet): the potential of an electrical pin, a pin current, a
+	// measurement (p q s pf u i), an analog behaviour signal (current, thermal, an instrument's value, ...), an analog
+	// action; nor a ref that names nothing. scope.add refuses the others (scope.unsupportedSignal); the menus that add
+	// to the Scope do not offer them.
+	CIRCUIT_SIMULATOR_API bool scopeable(const Project& project, const QUuid& root, const SignalRef& ref);
 }

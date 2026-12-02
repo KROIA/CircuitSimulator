@@ -158,9 +158,14 @@ namespace CircuitSimulator
 		m_updates = new UpdateNotice(*this, *m_files);	// T-223: its notice in the status bar
 
 		connect(m_session, &ProjectSession::modeChanged, this, [this]() { updateMode(); });
-		connect(m_session, &ProjectSession::commandFinished, this, [this](const QString& id) {
+		connect(m_session, &ProjectSession::commandFinished, this, [this](const QString& id, bool ok) {
 			m_centreViews->followSession(id);	// before the mode: a replaced project has its views again
 			updateMode();		// pause, open
+			// T-231: saved Scope lanes of analog signals are not shown; one info row names them (after the Messages panel
+			// cleared its rows for the new project).
+			if (ok && id == QLatin1String("file.open"))
+				if (const std::optional<Diagnostic> hidden = m_docks->scopePanel()->hiddenNotice())
+					m_feedback->reportUnreadable({ *hidden });
 		});
 		connect(m_session, &ProjectSession::locationChanged, this,
 				[this](const QUuid& block, Id sheet, const InstancePath& path) { showLocation(block, sheet, path); });

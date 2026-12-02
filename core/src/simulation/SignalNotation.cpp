@@ -356,4 +356,38 @@ namespace CircuitSimulator
 		}
 		return {};
 	}
+
+	bool scopeable(const Project& project, const QUuid& root, const SignalRef& ref)
+	{
+		if (ref.kind == SignalRef::Kind::Current || ref.kind == SignalRef::Kind::Measure)
+			return false;
+		const Definition* scope = project.definition(root);
+		for (Id id : ref.path)
+		{
+			const Instance* block = scope ? scope->instance(id) : nullptr;
+			scope = block ? project.definitionOf(*block) : nullptr;
+		}
+		if (!scope)
+			return false;
+		if (ref.kind == SignalRef::Kind::Command)
+			return scope->device(ref.device) != nullptr;	// `actuated`: a boolean
+		const Instance* instance = scope->instance(ref.instance);
+		const Definition* part = instance ? project.definitionOf(*instance) : nullptr;
+		if (!part)
+			return false;
+		if (ref.kind == SignalRef::Kind::Potential)
+		{
+			const std::optional<PinDecl> pin = pinOf(project, *part, ref.pin);
+			return pin && pin->domain == Keys::kLogic;	// a logic pin's net; an electrical potential is analog
+		}
+		if (part->kind() != Definition::Kind::Part)
+			return false;
+		if (const QStringList* declared = behaviourSignals(part->behaviour))
+			if (declared->contains(ref.name, Qt::CaseInsensitive))
+				return !behaviourSignalAnalog(part->behaviour, ref.name);
+		for (const ActionDecl& action : part->actions)
+			if (same(action.key, ref.name))
+				return action.type == ActionType::Boolean;
+		return false;
+	}
 }

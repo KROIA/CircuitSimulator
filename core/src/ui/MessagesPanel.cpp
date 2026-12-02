@@ -196,6 +196,7 @@ namespace CircuitSimulator
 			{ "library.projectFile", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is the open project; choose another file as the library.") },
 			{ "library.unreadable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The library %1 could not be read: %2") },	// T-097
 			{ "library.upToDate", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%2 is up to date: its library offers no newer revision.") },	// T-084
+			{ "scope.unsupportedSignal", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The Scope cannot show %1: it shows logic and boolean signals only; analog signals (potentials, currents, measured values) cannot be shown yet.") },	// T-231
 			{ "query.noValue", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 has no value.") },
 			{ "sim.notAnAction", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "%1 is not an action.") },
 			{ "sim.notTunable", QT_TRANSLATE_NOOP("CircuitSimulator::MessagesPanel", "The parameter %1 is not tunable: it cannot change while the simulation runs.") },	// T-180

@@ -2344,7 +2344,8 @@ namespace CircuitSimulator
 			form->addRow(mnemonicSafe(label), value);	// a signal or pin name (I-026)
 			ref.path = m_live->path;
 			m_live->entries.push_back({ ref, value, potential, logic });
-			// T-173: the row's context menu adds the signal to the Scope panel; dragging it carries the notation there.
+			// T-173: the row's context menu adds the signal to the Scope panel; dragging it carries the notation there. Only
+			// a signal the Scope can show (T-231, scopeable(): not an electrical potential or an analog signal).
 			const QString notation = signalToText(project, m_session.context().simulationRoot, ref);
 			ScopePanel::makeSignalSource(value, m_session, notation);
 			if (QWidget* rowLabel = form->labelForField(value))
@@ -2376,7 +2377,8 @@ namespace CircuitSimulator
 		}
 
 		// T-176: the Power group of a part that can take or deliver power (not a contact, terminal, earth, protective
-		// device or selector, which are ideal connections). Each row is a signal source for the Scope panel (`M1.p`).
+		// device or selector, which are ideal connections). Not a Scope source: makeSignalSource takes only what the Scope
+		// can show (T-231), and a measurement is analog.
 		const std::vector<PinDecl> declared = pinsOf(project, *definition);
 		const bool logicOnly = !declared.empty()
 							   && std::all_of(declared.begin(), declared.end(), [](const PinDecl& pin) { return pin.domain == Keys::kLogic; });	// T-201
@@ -2395,15 +2397,6 @@ namespace CircuitSimulator
 				value->setObjectName(QStringLiteral("properties.live.power.") + *rows[k].first);
 				form->addRow(rows[k].second, value);
 				m_live->power[k] = value;
-				SignalRef ref;
-				ref.kind = SignalRef::Kind::Measure;
-				ref.path = m_live->path;
-				ref.instance = instance.id();
-				ref.name = *rows[k].first;
-				const QString notation = signalToText(project, m_session.context().simulationRoot, ref);
-				ScopePanel::makeSignalSource(value, m_session, notation);
-				if (QWidget* rowLabel = form->labelForField(value))
-					ScopePanel::makeSignalSource(rowLabel, m_session, notation);
 			}
 		}
 	}

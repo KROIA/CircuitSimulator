@@ -34,7 +34,10 @@ The **Actions** section of the Properties panel says, per action, what operates 
 
 ## Scope and timing diagram
 
-Every signal of the parts is recorded from the start of a run. The **Scope** panel shows chosen signals as lanes over time (right-click a part → **Add to Scope**), with a time window, Follow, and two cursors for measuring Δt. **Export Scope** writes the diagram as SVG/PNG or the values as CSV; the lanes are saved with the project, measured quantities too; changing them marks the project as changed.
+Every signal of the parts is recorded from the start of a run. The **Scope** panel shows chosen signals as lanes over time (right-click a part → **Add to Scope**), with a time window, Follow, and two cursors for measuring Δt. **Export Scope** writes the diagram as SVG/PNG or the values as CSV; the lanes are saved with the project; changing them marks the project as changed.
+
+- **What the Scope shows:** logic signals (the pins of logic parts: bits as bars, numbers as a line) and the on/off and choice signals of parts, such as `K1.output`, `Q0.tripped` or `M1.mode`. Analog values, such as a voltage (a potential like 230 V AC), a current, a measured power or an instrument's reading, cannot be shown in the Scope yet: **Add to Scope** does not offer them, and adding one by name reports *The Scope cannot show …*. Read them in the Properties panel or the tooltip instead.
+- **Older projects:** a project saved with such a lane still opens. The lane is not shown, the Messages panel names it once (info), and it stays in the file; **Clear Scope** removes it.
 
 - **Zoom:** Ctrl+mouse wheel over the diagram zooms the time axis around the time under the mouse (down to 10 ms, out to the whole recording) and turns Follow off; the mouse wheel alone scrolls. The window list then shows **Custom (…)** with the zoomed width. **Show All** (Ctrl+0, also in the diagram's right-click menu) shows the whole recording again.
 - **Δt and frequency:** with both cursors set (click, Shift+click) the diagram draws a dimension arrow between them with **Δt** and **1/Δt** in Hz or kHz; the readout above shows the same, and the SVG/PNG export contains the arrow.

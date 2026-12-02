@@ -1000,7 +1000,7 @@ private:
 	}
 
 	// stardelta-protection-scope.png (T-174): the documentation example's Power sheet after the overload trip of Q0;
-	// the Scope panel below with the eight saved lanes (window All): star, delta and Q0.tripped about 200 s after
+	// the Scope panel below with the seven saved lanes (window All): star, delta and Q0.tripped about 200 s after
 	// M1.load was raised to 1.5.
 	TEST_FUNCTION(starDeltaProtection)
 	{

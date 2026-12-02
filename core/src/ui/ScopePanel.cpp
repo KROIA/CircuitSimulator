@@ -77,6 +77,17 @@ namespace CircuitSimulator
 			return ref.sampled();
 		}
 
+		// scope.unsupportedSignal (T-231): `names` (notations, joined by ", ") are analog and cannot be shown.
+		Diagnostic unsupported(const QString& names, Diagnostic::Severity severity)
+		{
+			Diagnostic diagnostic;
+			diagnostic.source = Diagnostic::Source::Command;
+			diagnostic.severity = severity;
+			diagnostic.code = QStringLiteral("scope.unsupportedSignal");
+			diagnostic.arguments = QStringList{ names };
+			return diagnostic;
+		}
+
 		// A saved lane (Project::scope, T-174) and the reference it stands for: the same ids.
 		const std::pair<ScopeTrace::Kind, SignalRef::Kind> kTraceKinds[] = {
 			{ ScopeTrace::Kind::Signal, SignalRef::Kind::Signal },
@@ -345,6 +356,8 @@ namespace CircuitSimulator
 		const ProjectScope saved = context.project.scope;
 		m_restoring = true;
 		m_lanes.clear();
+		m_hidden.clear();
+		m_hiddenNames.clear();
 		m_cursors[0].reset();
 		m_cursors[1].reset();
 		for (const ScopeTrace& trace : saved.traces)
@@ -353,6 +366,13 @@ namespace CircuitSimulator
 			const QString text = context.project.root.isNull() ? QString() : signalToText(context.project, context.project.root, ref);
 			if (text.isEmpty() || std::any_of(m_lanes.begin(), m_lanes.end(), [&ref](const Lane& lane) { return lane.ref == ref; }))
 				continue;	// its part is gone (or a duplicate): skipped, and dropped at the next change
+			if (!scopeable(context.project, context.project.root, ref))
+			{
+				// An analog lane (T-231): not shown, kept in the project.
+				m_hidden.push_back(trace);
+				m_hiddenNames.append(text);
+				continue;
+			}
 			m_lanes.push_back({ text, ref, trace.alias });
 		}
 		setTimeWindow(saved.window);
@@ -373,6 +393,7 @@ namespace CircuitSimulator
 		for (const Lane& lane : m_lanes)
 			if (const std::optional<ScopeTrace> trace = savedTraceOf(lane))
 				scope.traces.push_back(*trace);
+		scope.traces.insert(scope.traces.end(), m_hidden.begin(), m_hidden.end());	// T-231: kept, not shown
 		scope.window = m_window;
 		session.setScope(scope);	// a change makes the document modified, without an undo step (I-041)
 	}
@@ -433,7 +454,7 @@ namespace CircuitSimulator
 		const auto hasLanes = [this](const CommandContext&) { return !m_lanes.empty(); };
 
 		registry.add({ QStringLiteral("scope.add"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Adds a signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a potential Q1.13; it shows the panel.")),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Adds a logic or boolean signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a logic pin K2.OUT; it shows the panel. Analog signals are refused.")),
 					   { { QStringLiteral("signal"), Type::Text, true, QStringLiteral("notation, e.g. K1.output") } }, anyMode,
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Add to Scope")), {}, QStringLiteral(":/icons/commands/scope.add.svg") },
 					 projectOpen, [this](CommandContext&, const QVariantMap& args) {
@@ -458,7 +479,8 @@ namespace CircuitSimulator
 					 });
 		registry.add({ QStringLiteral("scope.clear"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Removes every lane and both cursors from the Scope panel.")), {},
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Clear Scope")), {}, QStringLiteral(":/icons/commands/scope.clear.svg") },
-					 hasLanes, [this](CommandContext&, const QVariantMap&) {
+					 [this](const CommandContext&) { return !m_lanes.empty() || !m_hidden.empty(); },	// hidden lanes too (T-231)
+					 [this](CommandContext&, const QVariantMap&) {
 						 clear();
 						 return CommandResult();
 					 });
@@ -542,9 +564,15 @@ namespace CircuitSimulator
 				*problems = lookup.diagnostics;
 			return false;
 		}
+		const QString text = signalToText(context.project, root, lookup.ref);
+		if (!scopeable(context.project, root, lookup.ref))
+		{
+			if (problems)
+				*problems = { unsupported(text.isEmpty() ? notation : text, Diagnostic::Severity::Error) };
+			return false;
+		}
 		if (std::any_of(m_lanes.begin(), m_lanes.end(), [&lookup](const Lane& lane) { return lane.ref == lookup.ref; }))
 			return true;
-		const QString text = signalToText(context.project, root, lookup.ref);
 		m_lanes.push_back({ text.isEmpty() ? notation : text, lookup.ref });
 		// A potential or a current is recorded from now on (T-172); the runner's latest frame has its trace at once.
 		if (traced(lookup.ref) && context.runner && context.runner->addTrace(lookup.ref))
@@ -578,9 +606,18 @@ namespace CircuitSimulator
 	void ScopePanel::clear()
 	{
 		m_lanes.clear();
+		m_hidden.clear();	// T-231: the hidden lanes go too
+		m_hiddenNames.clear();
 		m_cursors[0].reset();
 		m_cursors[1].reset();
 		lanesChanged();
+	}
+
+	std::optional<Diagnostic> ScopePanel::hiddenNotice() const
+	{
+		if (m_hiddenNames.isEmpty())
+			return std::nullopt;
+		return unsupported(m_hiddenNames.join(QStringLiteral(", ")), Diagnostic::Severity::Info);
 	}
 
 	void ScopePanel::setTimeWindow(double seconds)
@@ -947,6 +984,12 @@ namespace CircuitSimulator
 	void ScopePanel::makeSignalSource(QWidget* source, ProjectSession& session, const QString& notation)
 	{
 		if (!source || notation.isEmpty())
+			return;
+		// T-231: only a signal the Scope can show.
+		const CommandContext& context = session.context();
+		const QUuid root = rootOf(context);
+		const SignalLookup lookup = signalFromText(context.project, root, notation);
+		if (!lookup.ok() || !scopeable(context.project, root, lookup.ref))
 			return;
 		new SignalSource(source, session, notation);
 		source->setContextMenuPolicy(Qt::CustomContextMenu);

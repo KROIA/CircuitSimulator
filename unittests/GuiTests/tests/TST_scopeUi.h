@@ -2,7 +2,7 @@
 // @brief The Scope panel (T-173): Q1.output added from the operate tool's menu and K1.output from a Properties live row
 // show as two lanes in dock.scope; after the star-delta start the cursors, set by clicks that snap to the edges, read
 // Δt = 3.0 s within one step; the lane list moves and removes; scope.export writes the SVG; scope.clear and another
-// project empty it. T-174: the example opens with its eight saved lanes, which scope.clear removes first; F1 and Q0
+// project empty it. T-174: the example opens with its seven saved lanes, which scope.clear removes first; F1 and Q0
 // are switched on before S1. Unthreaded runs; no dialog opens (the export names its file).
 #pragma once
 
@@ -124,7 +124,7 @@ private:
 		ScopePanel& scope = window.scopePanel();
 		QDockWidget* dock = UnitTest::Gui::find<QDockWidget>("dock.scope");
 		TEST_ASSERT(dock != nullptr && !dock->isVisible());
-		TEST_COMPARE(scope.signalNames().size(), 8);	// the example's saved lanes (T-174)
+		TEST_COMPARE(scope.signalNames().size(), 7);	// the example's saved lanes (T-174; M1.current dropped, T-231)
 		TEST_ASSERT(window.actionHub().run(QStringLiteral("scope.clear")).ok);
 		TEST_ASSERT(scope.signalNames().isEmpty());
 		scope.setTimeWindow(10.0);	// the example saves "All"; this test reads a 10 s window

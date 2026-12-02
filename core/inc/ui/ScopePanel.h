@@ -34,6 +34,10 @@ namespace CircuitSimulator
 	// writes them; measurement lanes too, I-043), and file.open, file.new and file.close put the new project's lanes and window in place of the old
 	// ones (a saved lane whose part is gone is skipped). Restoring lanes does not show the dock. A lane's alias is saved
 	// with it (ScopeTrace::alias); unlike the lanes, setting it (scope.alias) is an undo step (T-229).
+	// The Scope shows logic and boolean signals only (T-231, D-071, scopeable()): scope.add refuses an analog signal
+	// (potential of an electrical pin, current, measurement, analog signal or action) with scope.unsupportedSignal. A
+	// saved lane of such a signal (a project of an older version) is not shown but kept in the project, after the shown
+	// lanes, until scope.clear (hiddenSignals(); the main window reports them once as an info message after file.open).
 	// While a run goes on the panel shows the latest frame's traces; after it stops, the last frame stays until the next
 	// run starts. A potential or pin current lane is recorded from the moment it is added (trace.add; at the start of a
 	// later run), a signal over the whole run (D-060 Q5).
@@ -84,12 +88,17 @@ namespace CircuitSimulator
 
 		// The lanes' notations in order.
 		QStringList signalNames() const;
-		// Adds a lane; false with the lookup's diagnostics when the notation names nothing.
+		// Adds a lane; false with the lookup's diagnostics when the notation names nothing, or with
+		// scope.unsupportedSignal (notation) when the Scope cannot show it (scopeable(), T-231).
 		bool addSignal(const QString& notation, std::vector<Diagnostic>* problems = nullptr);
 		bool removeSignal(const QString& notation);
 		// Moves lane `from` to index `to`.
 		void moveLane(int from, int to);
 		void clear();
+		// The saved lanes of the project that are not shown (analog signals, T-231), as notations in the project's root.
+		QStringList hiddenSignals() const { return m_hiddenNames; }
+		// The info message for hiddenSignals() (scope.unsupportedSignal, the notations joined by ", "); nullopt when none.
+		std::optional<Diagnostic> hiddenNotice() const;
 
 		// The window width in s; 0 = all. Any width >= 0 (a width that is no preset shows as the Custom entry).
 		double timeWindow() const { return m_window; }
@@ -127,7 +136,8 @@ namespace CircuitSimulator
 		const TraceRenderer::Layout& layout() const { return m_layout; }
 
 		// Makes `source` (a live value row of the Properties panel) a source of `notation`: its context menu offers
-		// "Add to Scope" (signalMenu) and dragging it carries the notation (kMimeType).
+		// "Add to Scope" (signalMenu) and dragging it carries the notation (kMimeType). Nothing when `notation` does not
+		// name a signal the Scope can show (scopeable() in the simulated block, else the root; T-231).
 		static void makeSignalSource(QWidget* source, ProjectSession& session, const QString& notation);
 		// The menu makeSignalSource gives `source` (the caller owns it): the entry "scope.menu.add"; nullptr when
 		// `source` is none.
@@ -181,6 +191,8 @@ namespace CircuitSimulator
 
 		ActionHub& m_hub;
 		std::vector<Lane> m_lanes;
+		std::vector<ScopeTrace> m_hidden;	// saved lanes not shown (T-231), written back after the lanes
+		QStringList m_hiddenNames;			// their notations
 		std::shared_ptr<const Frame> m_frame;	// the latest frame shown; kept after the run stops
 		std::shared_ptr<const RuntimeModel> m_model;	// the run the lanes are resolved for
 		double m_window = 10.0;

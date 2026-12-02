@@ -1842,6 +1842,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The Scope cannot show %1: it shows logic and boolean signals only; analog signals (potentials, currents, measured values) cannot be shown yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 has no value.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7256,7 +7260,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Adds a signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a potential Q1.13; it shows the panel.</source>
+        <source>Adds a logic or boolean signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a logic pin K2.OUT; it shows the panel. Analog signals are refused.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

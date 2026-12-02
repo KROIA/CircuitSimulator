@@ -546,9 +546,18 @@ namespace CircuitSimulator
 		const Definition* part = instance ? context.project.definitionOf(*instance) : nullptr;
 		if (!part)
 			return nullptr;
-		const QStringList* signalNames = behaviourSignals(part->behaviour);
-		const QStringList noSignals;
-		const QStringList& signalList = signalNames ? *signalNames : noSignals;
+		// The part's signals the Scope can show (T-231: booleans and enumerations, not the analog ones).
+		QStringList signalList;
+		if (const QStringList* signalNames = behaviourSignals(part->behaviour))
+			for (const QString& name : *signalNames)
+			{
+				SignalRef ref;
+				ref.path = *path;
+				ref.instance = instance->id();
+				ref.name = name;
+				if (scopeable(context.project, context.simulationRoot, ref))
+					signalList.append(name);
+			}
 
 		// The notation of a signal or action of the part ("Q1.output"; "#17.output" for a part without a tag).
 		const auto notationOf = [&](const QString& name) {
@@ -604,7 +613,7 @@ namespace CircuitSimulator
 			ref.instance = instance->id();
 			ref.pin = pin.id();
 			const QString text = signalToText(context.project, context.simulationRoot, ref);
-			if (text.isEmpty())
+			if (text.isEmpty() || !scopeable(context.project, context.simulationRoot, ref))
 				continue;
 			logicNotations.append(text);
 			logicNames.append(pin.name);

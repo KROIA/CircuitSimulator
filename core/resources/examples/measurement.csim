@@ -3004,27 +3004,5 @@
         "title": "AC measurement"
     },
     "root": "c5a4e62a-ed7f-486f-b890-4e110e2048f3",
-    "scope": {
-        "traces": [
-            {
-                "instance": 7,
-                "name": "value"
-            },
-            {
-                "instance": 9,
-                "name": "value"
-            },
-            {
-                "instance": 33,
-                "kind": "measure",
-                "name": "pf"
-            },
-            {
-                "instance": 25,
-                "kind": "measure",
-                "name": "q"
-            }
-        ]
-    },
     "writtenBy": "0.4.0"
 }

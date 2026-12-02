@@ -292,4 +292,8 @@ namespace CircuitSimulator
 	// The names of the logic pins a behaviour drives (T-196, its outputs); every other logic pin of the part is an input.
 	// Empty for a behaviour without logic outputs or an unknown one. Defined with the behaviours (Behaviours.cpp).
 	CIRCUIT_SIMULATOR_API QStringList behaviourLogicOutputs(const QString& behaviour);
+	// True when the behaviour's signal `name` (case-insensitive) is an analog quantity (T-231): a real number such as a
+	// current, a heat level, a speed or an instrument's reading. Its other signals are booleans or enumerations
+	// (choices, a selector's position, a display's logic value). False for an unknown behaviour or signal.
+	CIRCUIT_SIMULATOR_API bool behaviourSignalAnalog(const QString& behaviour, const QString& name);
 }

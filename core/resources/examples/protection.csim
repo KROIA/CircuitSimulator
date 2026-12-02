@@ -5847,10 +5847,6 @@
     "scope": {
         "traces": [
             {
-                "instance": 10,
-                "name": "current"
-            },
-            {
                 "instance": 8,
                 "name": "tripped"
             },

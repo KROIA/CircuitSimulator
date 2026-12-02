@@ -98,9 +98,10 @@ namespace BehaviourCatalogueTestHelpers
 
 		// The table: { Keys::kSource, { { Keys::kTripped }, &make<Source> } }, { Keys::kLoad, { { ... }, &createLoad } } (a
 		// class in another file) or { Keys::kPort, { {}, nullptr } }; a logic part names its output pins as a third element
-		// ({ Keys::kGate, { {}, &createGate, { QStringLiteral("OUT") } } }, T-198).
+		// ({ Keys::kGate, { {}, &createGate, { QStringLiteral("OUT") } } }, T-198) and its analog signals as a fourth (T-231);
+		// a row may wrap.
 		static const QRegularExpression row(
-			QString::fromLatin1(R"(\{ Keys::(k\w+), \{ \{([^}]*)\}, (?:&make<(\w+)>|&create(\w+)|nullptr)(?:, \{[^}]*\})? \} \})"));
+			QString::fromLatin1(R"(\{ Keys::(k\w+),\s*\{ \{([^}]*)\}, (?:&make<(\w+)>|&create(\w+)|nullptr)(?:,\s*\{[^}]*\})*\s*\} \})"));
 		static const QRegularExpression signalKey(QString::fromLatin1(R"(Keys::(k\w+))"));
 		for (const QRegularExpressionMatch& match : row.globalMatch(source))
 		{
