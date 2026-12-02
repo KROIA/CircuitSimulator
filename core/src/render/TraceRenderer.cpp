@@ -372,6 +372,12 @@ namespace CircuitSimulator
 		painter.save();
 		painter.setFont(font);
 		painter.fillRect(QRectF(QPointF(0, 0), size), m_theme.bg);
+		// The highlighted lanes (T-232: the selected wire's net): the row tinted in the selection colour.
+		QColor tint = m_theme.sel;
+		tint.setAlpha(48);
+		for (std::size_t k = 0; k < m_lanes.size() && k < box.lanes.size(); ++k)
+			if (m_lanes[k].highlighted)
+				painter.fillRect(QRectF(0, box.lanes[k].top(), size.width(), box.lanes[k].height()), tint);
 
 		// Grid and axis.
 		painter.setRenderHint(QPainter::Antialiasing, false);

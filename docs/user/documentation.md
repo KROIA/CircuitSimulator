@@ -104,6 +104,8 @@ To change a label later:
 - Double-click it, or select it and press F2, to edit its name in place.
 - In the Properties panel, select a label to change its name, its **Kind** (net label, page reference, potential) and its **Rotation**.
 
+To watch a logic net over time, right-click the label (or any wire of the net) → **Add @NAME to Scope**; the Scope lane follows the net when you rename the label (see *Simulation → Scope and timing diagram*).
+
 The names are case-sensitive: `L+` and `l+` are two different nets. Potentials join only within the same domain, so an electrical PE and a pneumatic PE stay apart.
 
 The circuit check (**Simulation → Check**) reports labels that may be a mistake:

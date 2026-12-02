@@ -31,6 +31,7 @@ namespace CircuitSimulator
 		QString unit;	// numbers: "V" (potential), "A" (pin current); empty for other signals
 		Trace trace;
 		QString logic;	// a logic pin's net (T-201): its type, Keys::kBit, kInt or kReal; empty for any other signal
+		bool highlighted = false;	// T-232: the lane of the selected wire; its row is tinted in the selection colour
 	};
 
 	// The part of the time axis a diagram shows.

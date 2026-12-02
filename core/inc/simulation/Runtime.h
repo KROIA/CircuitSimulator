@@ -127,17 +127,17 @@ namespace CircuitSimulator
 		std::vector<LogicValue> logicValues;
 		std::vector<Trace> logicTraces;
 
-		// The trace of `ref`: its signal-table entry, the trace of the logic net at a logic pin (`K3.Q`, T-197), or an
-		// added potential, pin current or measurement; nullptr when not recorded.
+		// The trace of `ref`: its signal-table entry, the trace of the logic net at a logic pin (`K3.Q`, T-197) or of a
+		// logic net lane (`@SIG`, T-232), or an added potential, pin current or measurement; nullptr when not recorded.
 		const Trace* trace(const SignalRef& ref) const;
-		// The logic net of a pin reference (kind Potential on a logic pin); -1 for anything else.
+		// The logic net of a pin reference (kind Potential on a logic pin) or of a net (kind Net, T-232); -1 for anything else.
 		int logicNet(const SignalRef& ref) const;
 
 		// Value of a signal; a potential or a pin current reads as a number (volt, ampere): the signed DC value
 		// without an AC part, otherwise the RMS of both. A logic pin (T-197) reads its net's value: bool for a bit, a
 		// number for int and real, "X" or "Z" (Logic::toSignal()); a pin current there is nullopt. A measurement (`M1.p`,
-		// T-176) reads as Measurements.h computes it from the solution. nullopt when the reference names nothing in the
-		// model.
+		// T-176) reads as Measurements.h computes it from the solution. A net (`@SIG`, T-232) reads as a logic pin on a logic
+		// net, else as the potential of its node. nullopt when the reference names nothing in the model.
 		std::optional<SignalValue> value(const SignalRef& ref) const;
 		// The same by notation (03 section 6), e.g. "H1.on", "Q1.13.i".
 		std::optional<SignalValue> value(const Project& project, const QUuid& root, const QString& notation) const;
@@ -208,7 +208,8 @@ namespace CircuitSimulator
 
 		// Records a potential, a pin current or a measurement (SignalRef::sampled()) from now on, starting with its value
 		// now; publishes a frame that has it. A signal-table entry and a logic pin (its net, T-197) are recorded anyway:
-		// true and nothing changes. False when `ref` names nothing in the model.
+		// true and nothing changes. A net (T-232): true for a logic net (recorded anyway), false for an electrical one (not
+		// recorded). False when `ref` names nothing in the model.
 		bool addTrace(const SignalRef& ref);
 		// Stops an added trace and publishes a frame without it; false when `ref` is not an added trace.
 		bool removeTrace(const SignalRef& ref);

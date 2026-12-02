@@ -15,6 +15,7 @@
 #include "render/Theme.h"
 #include "ui/CrossReferenceNavigation.h"
 #include "ui/LabelTool.h"
+#include "ui/ScopePanel.h"
 #include "ui/SheetView.h"
 #include "ui/Translations.h"
 #include <QAction>
@@ -1333,6 +1334,21 @@ namespace CircuitSimulator
 					menu->insertSeparator(actions.front());
 			}
 		addLockAction(*menu, block, hit);
+		// T-232: a wire or label of a logic net goes to the Scope by its net.
+		if (const QString net = block && !label && (block->wire(hit) || block->label(hit))
+									? ScopePanel::netNotation(m_hub.session().context(), view.block(), view.instancePath(), hit)
+									: QString();
+			!net.isEmpty())
+		{
+			QAction* add = new QAction(ActionHub::iconFor(QStringLiteral(":/icons/commands/scope.add.svg")),
+									   QCoreApplication::translate("CircuitSimulator::SelectTool", "Add %1 to Scope").arg(net), menu);
+			add->setObjectName(QStringLiteral("sheet.menu.scope.net"));
+			ActionHub& hub = m_hub;
+			QObject::connect(add, &QAction::triggered, menu, [&hub, net]() { hub.run(QStringLiteral("scope.add"), { { QStringLiteral("signal"), net } }); });
+			if (!menu->actions().isEmpty())
+				menu->addSeparator();
+			menu->addAction(add);
+		}
 		if (label)
 		{
 			QAction* reset = new QAction(QCoreApplication::translate("CircuitSimulator::SelectTool", "Reset Label Position"), menu);

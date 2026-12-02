@@ -1459,7 +1459,8 @@ namespace CircuitSimulator
 																			{ ScopeTrace::Kind::Command, SignalRef::Kind::Command },
 																			{ ScopeTrace::Kind::Potential, SignalRef::Kind::Potential },
 																			{ ScopeTrace::Kind::Current, SignalRef::Kind::Current },
-																			{ ScopeTrace::Kind::Measure, SignalRef::Kind::Measure } };
+																			{ ScopeTrace::Kind::Measure, SignalRef::Kind::Measure },
+																			{ ScopeTrace::Kind::Net, SignalRef::Kind::Net } };
 			int expected = 0;
 			for (const ScopeTrace& lane : context.project.scope.traces)
 			{

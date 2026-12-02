@@ -2161,6 +2161,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Add %1 to Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add to Scope</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3970,6 +3974,10 @@
     </message>
     <message>
         <source>Click: select, Ctrl+click: add or remove, Shift+drag or right-drag: select an area, drag empty space: pan, right-click: menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add %1 to Scope</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

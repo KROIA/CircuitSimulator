@@ -77,6 +77,17 @@ namespace CircuitSimulator
 			return ref.sampled();
 		}
 
+		// One lane: the same ref, or two refs of the same net (T-232: a lane saved by a wire of a net that has a net label now).
+		bool sameLane(const Project& project, const QUuid& root, const SignalRef& a, const SignalRef& b)
+		{
+			if (a == b)
+				return true;
+			if (a.kind != SignalRef::Kind::Net || b.kind != SignalRef::Kind::Net || a.path != b.path)
+				return false;
+			const std::optional<SignalRef> net = netSignal(project, root, a.path, a.instance);
+			return net && net == netSignal(project, root, b.path, b.instance);
+		}
+
 		// scope.unsupportedSignal (T-231): `names` (notations, joined by ", ") are analog and cannot be shown.
 		Diagnostic unsupported(const QString& names, Diagnostic::Severity severity)
 		{
@@ -94,7 +105,8 @@ namespace CircuitSimulator
 			{ ScopeTrace::Kind::Command, SignalRef::Kind::Command },
 			{ ScopeTrace::Kind::Potential, SignalRef::Kind::Potential },
 			{ ScopeTrace::Kind::Current, SignalRef::Kind::Current },
-			{ ScopeTrace::Kind::Measure, SignalRef::Kind::Measure } };
+			{ ScopeTrace::Kind::Measure, SignalRef::Kind::Measure },
+			{ ScopeTrace::Kind::Net, SignalRef::Kind::Net } };
 
 		SignalRef refOf(const ScopeTrace& trace)
 		{
@@ -346,8 +358,103 @@ namespace CircuitSimulator
 			}
 		});
 		// Undo and redo of scope.alias change the saved aliases (T-229).
-		connect(&session, &ProjectSession::documentChanged, this, [this]() { readAliases(); });
+		connect(&session, &ProjectSession::documentChanged, this, [this]() {
+			readAliases();
+			followNets();
+			followSelection();
+		});
+		// T-232: the lanes of the selected wires' nets are highlighted.
+		connect(&session, &ProjectSession::selectionChanged, this, [this]() { followSelection(); });
+		connect(&session, &ProjectSession::modeChanged, this, [this]() { followSelection(); });
 		restoreSaved();
+	}
+
+	std::optional<InstancePath> ScopePanel::scopePath(const CommandContext& context, const QUuid& block, const InstancePath& path)
+	{
+		if (context.simulating())
+			return livePath(context, block, path);
+		if (context.project.root.isNull() || blockAtPath(context.project, context.project.root, path) != block)
+			return std::nullopt;
+		return path;
+	}
+
+	QString ScopePanel::netNotation(const CommandContext& context, const QUuid& block, const InstancePath& path, Id element)
+	{
+		const std::optional<InstancePath> at = scopePath(context, block, path);
+		if (!at)
+			return {};
+		const QUuid root = rootOf(context);
+		const std::optional<SignalRef> ref = netSignal(context.project, root, *at, element);
+		if (!ref || !scopeable(context.project, root, *ref))
+			return {};
+		return signalToText(context.project, root, *ref);
+	}
+
+	std::vector<int> ScopePanel::highlightedLanes() const
+	{
+		std::vector<int> lanes;
+		for (std::size_t k = 0; k < m_lanes.size(); ++k)
+			if (m_lanes[k].highlighted)
+				lanes.push_back(int(k));
+		return lanes;
+	}
+
+	void ScopePanel::followNets()
+	{
+		const CommandContext& context = m_hub.session().context();
+		if (context.project.root.isNull())
+			return;
+		const QUuid root = rootOf(context);
+		bool changed = false;
+		for (Lane& lane : m_lanes)
+		{
+			if (lane.ref.kind != SignalRef::Kind::Net)
+				continue;
+			const SignalLookup named = signalFromText(context.project, root, lane.notation);
+			if (named.ok() && named.ref == lane.ref)
+				continue;	// still names it
+			const QString text = signalToText(context.project, root, lane.ref);
+			if (text.isEmpty() || text == lane.notation)
+				continue;	// the net is gone: the lane stays, without points
+			lane.notation = text;
+			changed = true;
+		}
+		if (!changed)
+			return;
+		updateTable();
+		scheduleRender();
+	}
+
+	void ScopePanel::followSelection()
+	{
+		const CommandContext& context = m_hub.session().context();
+		const QUuid root = rootOf(context);
+		std::vector<SignalRef> nets;
+		if (!context.project.root.isNull())
+			if (const std::optional<InstancePath> path = scopePath(context, context.block, context.instancePath))
+				for (Id id : context.selection)
+					if (const std::optional<SignalRef> net = netSignal(context.project, root, *path, id))
+						nets.push_back(*net);
+		bool changed = false;
+		for (Lane& lane : m_lanes)
+		{
+			bool on = false;
+			if (!nets.empty() && lane.ref.kind == SignalRef::Kind::Net)
+			{
+				// By the net's ref now (the lane may name it by another of its elements).
+				const std::optional<SignalRef> net = netSignal(context.project, root, lane.ref.path, lane.ref.instance);
+				on = net && std::find(nets.begin(), nets.end(), *net) != nets.end();
+			}
+			if (on != lane.highlighted)
+			{
+				lane.highlighted = on;
+				changed = true;
+			}
+		}
+		if (!changed)
+			return;
+		updateTable();
+		scheduleRender();
 	}
 
 	void ScopePanel::restoreSaved()
@@ -364,7 +471,8 @@ namespace CircuitSimulator
 		{
 			const SignalRef ref = refOf(trace);
 			const QString text = context.project.root.isNull() ? QString() : signalToText(context.project, context.project.root, ref);
-			if (text.isEmpty() || std::any_of(m_lanes.begin(), m_lanes.end(), [&ref](const Lane& lane) { return lane.ref == ref; }))
+			if (text.isEmpty()
+				|| std::any_of(m_lanes.begin(), m_lanes.end(), [&](const Lane& lane) { return sameLane(context.project, context.project.root, lane.ref, ref); }))
 				continue;	// its part is gone (or a duplicate): skipped, and dropped at the next change
 			if (!scopeable(context.project, context.project.root, ref))
 			{
@@ -571,9 +679,9 @@ namespace CircuitSimulator
 				*problems = { unsupported(text.isEmpty() ? notation : text, Diagnostic::Severity::Error) };
 			return false;
 		}
-		if (std::any_of(m_lanes.begin(), m_lanes.end(), [&lookup](const Lane& lane) { return lane.ref == lookup.ref; }))
+		if (std::any_of(m_lanes.begin(), m_lanes.end(), [&](const Lane& lane) { return sameLane(context.project, root, lane.ref, lookup.ref); }))
 			return true;
-		m_lanes.push_back({ text.isEmpty() ? notation : text, lookup.ref });
+		m_lanes.push_back({ text.isEmpty() ? notation : text, lookup.ref, {} });
 		// A potential or a current is recorded from now on (T-172); the runner's latest frame has its trace at once.
 		if (traced(lookup.ref) && context.runner && context.runner->addTrace(lookup.ref))
 			m_frame = context.runner->frame();
@@ -750,7 +858,7 @@ namespace CircuitSimulator
 			if (m_frame)
 				lanes.push_back(timingLane(*m_frame, lane.ref, lane.shownName()));
 			else
-				lanes.push_back({ lane.shownName(), {}, {} });
+				lanes.push_back({ lane.shownName(), {}, {}, {} });
 		}
 		return lanes;
 	}
@@ -805,6 +913,7 @@ namespace CircuitSimulator
 	void ScopePanel::lanesChanged()
 	{
 		storeSaved();
+		followSelection();	// a new lane of a selected wire's net (T-232)
 		updateTable();
 		m_hub.refresh();	// scope.clear and scope.export follow the lanes
 		scheduleRender();
@@ -838,7 +947,10 @@ namespace CircuitSimulator
 			return;
 		CS_UI_PROFILING_BLOCK("scope diagram", CS_COLOR_STAGE_1);
 		m_dirty = false;
-		m_renderer = std::make_unique<TraceRenderer>(timingLanes(), m_theme);
+		std::vector<TimingLane> lanes = timingLanes();
+		for (std::size_t k = 0; k < lanes.size() && k < m_lanes.size(); ++k)
+			lanes[k].highlighted = m_lanes[k].highlighted;	// the panel only, not the exports (T-232)
+		m_renderer = std::make_unique<TraceRenderer>(std::move(lanes), m_theme);
 		m_diagram->setMinimumHeight(m_renderer->preferredHeight());
 		const QSize size = m_diagram->size().expandedTo(QSize(1, 1));
 		TimingView shown = view();
@@ -876,6 +988,16 @@ namespace CircuitSimulator
 			QTreeWidgetItem* item = m_table->topLevelItem(int(k));
 			item->setText(0, m_lanes[k].shownName());
 			item->setToolTip(0, m_lanes[k].notation);
+			// T-232: the lane of the selected wire's net.
+			QFont font = item->font(0);
+			font.setBold(m_lanes[k].highlighted);
+			QColor tint = m_table->palette().color(QPalette::Highlight);
+			tint.setAlpha(64);
+			for (int c = 0; c < 3; ++c)
+			{
+				item->setFont(c, font);
+				item->setBackground(c, m_lanes[k].highlighted ? QBrush(tint) : QBrush());
+			}
 			for (int c = 0; c < 2; ++c)
 				item->setText(c + 1, current && m_cursors[c] ? m_renderer->valueText(k, *m_cursors[c]) : QString());
 		}

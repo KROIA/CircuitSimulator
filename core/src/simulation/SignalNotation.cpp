@@ -106,6 +106,55 @@ namespace CircuitSimulator
 			return found;
 		}
 
+		// The block definition at `path` below `root`; nullptr when an id is no instance of the block it is looked up in.
+		const Definition* definitionAt(const Project& project, const QUuid& root, const std::vector<Id>& path)
+		{
+			const Definition* scope = project.definition(root);
+			for (Id id : path)
+			{
+				const Instance* block = scope ? scope->instance(id) : nullptr;
+				scope = block ? project.definitionOf(*block) : nullptr;
+			}
+			return scope;
+		}
+
+		// The net (Definition::nets()) of the wire or label `element` (T-232); nullptr for a label of an unknown kind or
+		// anything else.
+		const Net* netOf(const std::vector<Net>& nets, const Definition& scope, Id element)
+		{
+			const Label* label = scope.label(element);
+			if (!scope.wire(element) && (!label || label->kind == Label::Kind::Unknown))
+				return nullptr;
+			for (const Net& net : nets)
+				if (std::find(net.wires.begin(), net.wires.end(), element) != net.wires.end()
+					|| std::find(net.labels.begin(), net.labels.end(), element) != net.labels.end())
+					return &net;
+			return nullptr;
+		}
+
+		// The net labels (Label::Kind::Net) of `net`, by id.
+		std::vector<const Label*> netLabels(const Definition& scope, const Net& net)
+		{
+			std::vector<Id> ids = net.labels;
+			std::sort(ids.begin(), ids.end());
+			std::vector<const Label*> found;
+			for (Id id : ids)
+				if (const Label* label = scope.label(id); label && label->kind == Label::Kind::Net)
+					found.push_back(label);
+			return found;
+		}
+
+		// The element netSignal() names `net` by: its first net label, else its first wire, else `element`.
+		Id netElement(const Definition& scope, const Net& net, Id element)
+		{
+			const std::vector<const Label*> labels = netLabels(scope, net);
+			if (!labels.empty())
+				return labels.front()->id();
+			if (!net.wires.empty())
+				return *std::min_element(net.wires.begin(), net.wires.end());
+			return element;
+		}
+
 		// Designation of the first pin of a part that has one; empty when none has.
 		QString firstTerminal(const Project& project, const Definition& scope, const Instance& part)
 		{
@@ -144,6 +193,65 @@ namespace CircuitSimulator
 		};
 		if (!scope)
 			return fail(text, {});
+
+		// A net (T-232): `@NAME` or `@#17`, after the block levels; the rest of the text is the name.
+		const qsizetype at = text.indexOf(QLatin1Char('@'));
+		if (at == 0 || (at > 0 && text[at - 1] == QLatin1Char('/')))
+		{
+			const QStringList netLevels = at == 0 ? QStringList() : text.left(at - 1).split(QLatin1Char('/'));
+			for (const QString& level : netLevels)
+			{
+				const std::vector<const Instance*> found = blockInstances(project, *scope, level);
+				if (found.size() != 1)
+				{
+					std::vector<Id> candidates;
+					for (const Instance* instance : found)
+						candidates.push_back(instance->id());
+					return fail(level, candidates);
+				}
+				result.ref.path.push_back(found.front()->id());
+				scope = project.definition(found.front()->definition);
+				if (!scope)
+					return fail(level, {});
+			}
+			const QString name = text.mid(at + 1).trimmed();
+			Id element = 0;
+			if (name.startsWith(QLatin1Char('#')) && number(name) != 0)
+				element = number(name);
+			else
+			{
+				// Net labels of that name: exactly, else case-insensitively (one spelling).
+				std::vector<const Label*> exact;
+				std::vector<const Label*> loose;
+				for (const Sheet& sheet : scope->sheets())
+					for (const Label& label : sheet.labels())
+						if (label.kind == Label::Kind::Net)
+						{
+							if (label.name.trimmed() == name)
+								exact.push_back(&label);
+							else if (same(label.name.trimmed(), name))
+								loose.push_back(&label);
+						}
+				const std::vector<const Label*>& named = exact.empty() ? loose : exact;
+				QStringList spellings;
+				for (const Label* label : named)
+					if (!spellings.contains(label->name.trimmed()))
+						spellings.append(label->name.trimmed());
+				if (spellings.size() != 1)
+				{
+					std::vector<Id> candidates;
+					for (const Label* label : named)
+						candidates.push_back(label->id());
+					return fail(name, candidates);
+				}
+				element = named.front()->id();
+			}
+			const std::optional<SignalRef> net = netSignal(project, root, result.ref.path, element);
+			if (!net)
+				return fail(name, {});
+			result.ref = *net;
+			return result;
+		}
 
 		QStringList levels = text.split(QLatin1Char('/'));
 		const QStringList names = levels.takeLast().split(QLatin1Char('.'));
@@ -321,6 +429,24 @@ namespace CircuitSimulator
 
 		// Candidates from short to long; the first that resolves back to `ref` wins.
 		QStringList candidates;
+		if (ref.kind == SignalRef::Kind::Net)
+		{
+			// T-232: by the net's first net label, else the element; any text that resolves to the same net will do.
+			const std::vector<Net> nets = scope->nets(project);
+			const Net* net = netOf(nets, *scope, ref.instance);
+			if (!net)
+				return {};
+			for (const Label* label : netLabels(*scope, *net))
+				candidates << QLatin1Char('@') + label->name.trimmed();
+			candidates << QStringLiteral("@#") + QString::number(ref.instance);
+			for (const QString& candidate : candidates)
+			{
+				const SignalLookup back = signalFromText(project, root, prefix + candidate);
+				if (back.ok() && back.ref.kind == SignalRef::Kind::Net && back.ref.path == ref.path && netOf(nets, *scope, back.ref.instance) == net)
+					return prefix + candidate;
+			}
+			return {};
+		}
 		if (ref.kind == SignalRef::Kind::Command)
 		{
 			if (const Device* device = scope->device(ref.device))
@@ -357,18 +483,48 @@ namespace CircuitSimulator
 		return {};
 	}
 
+	std::optional<SignalRef> netSignal(const Project& project, const QUuid& root, const std::vector<Id>& path, Id element)
+	{
+		const Definition* scope = definitionAt(project, root, path);
+		if (!scope || scope->kind() != Definition::Kind::Block)
+			return std::nullopt;
+		const std::vector<Net> nets = scope->nets(project);
+		const Net* net = netOf(nets, *scope, element);
+		if (!net)
+			return std::nullopt;
+		SignalRef ref;
+		ref.path = path;
+		ref.kind = SignalRef::Kind::Net;
+		ref.instance = netElement(*scope, *net, element);
+		return ref;
+	}
+
 	bool scopeable(const Project& project, const QUuid& root, const SignalRef& ref)
 	{
 		if (ref.kind == SignalRef::Kind::Current || ref.kind == SignalRef::Kind::Measure)
 			return false;
-		const Definition* scope = project.definition(root);
-		for (Id id : ref.path)
-		{
-			const Instance* block = scope ? scope->instance(id) : nullptr;
-			scope = block ? project.definitionOf(*block) : nullptr;
-		}
+		const Definition* scope = definitionAt(project, root, ref.path);
 		if (!scope)
 			return false;
+		if (ref.kind == SignalRef::Kind::Net)
+		{
+			// T-232: a logic net, by its first pin (a Port by its domain and bus); a bus net or a net without pins is not.
+			const std::vector<Net> nets = scope->nets(project);
+			const Net* net = netOf(nets, *scope, ref.instance);
+			if (!net || net->pins.empty())
+				return false;
+			const PinRef& first = net->pins.front();
+			const Instance* holder = scope->instance(first.instance);
+			const Definition* part = holder ? project.definitionOf(*holder) : nullptr;
+			if (!part)
+				return false;
+			std::optional<PinDecl> pin;
+			if (part->kind() == Definition::Kind::Part && part->behaviour == Keys::kPort)
+				pin = pinOf(project, *scope, first.instance);	// the block's pin of that port: its domain and bus
+			else
+				pin = pinOf(project, *part, first.pin);
+			return pin && pin->domain == Keys::kLogic && pin->busType.isEmpty();
+		}
 		if (ref.kind == SignalRef::Kind::Command)
 			return scope->device(ref.device) != nullptr;	// `actuated`: a boolean
 		const Instance* instance = scope->instance(ref.instance);

@@ -135,12 +135,16 @@ namespace CircuitSimulator
 		int device(const InstancePath& block, Id device) const;
 		int signal(const SignalRef& ref) const;
 		int logicNet(int node) const;	// the logic net of a node; -1 for another domain or no such node
+		// The node of the wire or label (a known kind) `element` of the block instance `block` (T-232, a net lane): the node
+		// at the wire's first point or at the label's point.
+		int elementNode(const InstancePath& block, Id element) const;
 
 		std::map<InstancePath, int> componentIndex;
 		std::map<std::tuple<InstancePath, Id, int, int>, int> segmentIndex;	// (block, wire, segment, member)
 		std::map<std::tuple<InstancePath, Id, int, int, int>, int> pointIndex;	// (block, sheet, x, y, member), aliases included
 		std::map<std::pair<InstancePath, Id>, int> deviceIndex;
 		std::map<SignalRef, int> signalIndex;
+		std::map<std::pair<InstancePath, Id>, int> elementIndex;	// (block, wire or label id) -> node (elementNode)
 	};
 
 	struct CompileResult

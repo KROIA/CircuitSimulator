@@ -1523,6 +1523,12 @@ namespace CircuitSimulator
 		return it == signalIndex.end() ? -1 : it->second;
 	}
 
+	int RuntimeModel::elementNode(const InstancePath& block, Id element) const
+	{
+		const auto it = elementIndex.find({ block, element });
+		return it == elementIndex.end() ? -1 : it->second;
+	}
+
 	int RuntimeModel::logicNet(int node) const
 	{
 		return node >= 0 && std::size_t(node) < logicNetOfNode.size() ? logicNetOfNode[std::size_t(node)] : -1;
@@ -1599,6 +1605,20 @@ namespace CircuitSimulator
 		}
 		for (const RuntimeModel::NodeAlias& alias : model->aliases)
 			model->pointIndex.emplace(std::make_tuple(alias.at.block, alias.at.sheet, alias.at.point.x(), alias.at.point.y(), alias.at.member), alias.node);
+		// The node of every wire and label of every block instance (T-232, net lanes).
+		for (const auto& [path, id] : model->blocks)
+			if (const Definition* block = project.definition(id))
+				for (const Sheet& sheet : block->sheets())
+				{
+					for (const Wire& wire : sheet.wires())
+						if (!wire.points.empty())
+							if (const int node = model->nodeAt(path, sheet.id(), wire.points.front()); node >= 0)
+								model->elementIndex.emplace(std::make_pair(path, wire.id()), node);
+					for (const Label& label : sheet.labels())
+						if (label.kind != Label::Kind::Unknown)
+							if (const int node = model->nodeAt(path, sheet.id(), label.position); node >= 0)
+								model->elementIndex.emplace(std::make_pair(path, label.id()), node);
+				}
 
 		// Signal table: behaviour signals and action values per component, then the device commands.
 		auto addSignal = [&model](const SignalRef& ref)

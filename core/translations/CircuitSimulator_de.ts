@@ -2161,6 +2161,10 @@
         <translation>Leistung: P %1</translation>
     </message>
     <message>
+        <source>Add %1 to Scope</source>
+        <translation>%1 zum Oszilloskop hinzufügen</translation>
+    </message>
+    <message>
         <source>Add to Scope</source>
         <translation>Zum Oszilloskop hinzufügen</translation>
     </message>
@@ -3971,6 +3975,10 @@
     <message>
         <source>Click: select, Ctrl+click: add or remove, Shift+drag or right-drag: select an area, drag empty space: pan, right-click: menu</source>
         <translation>Klick: auswählen, Strg+Klick: hinzufügen oder entfernen, Umschalt+Ziehen oder Rechts-Ziehen: Bereich auswählen, leere Fläche ziehen: verschieben, Rechtsklick: Menü</translation>
+    </message>
+    <message>
+        <source>Add %1 to Scope</source>
+        <translation>%1 zum Oszilloskop hinzufügen</translation>
     </message>
     <message>
         <source>Reset Label Position</source>

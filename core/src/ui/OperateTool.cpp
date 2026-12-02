@@ -7,6 +7,7 @@
 #include "simulation/Compile.h"
 #include "simulation/SignalNotation.h"
 #include "ui/CrossReferenceNavigation.h"
+#include "ui/ScopePanel.h"
 #include "ui/SheetView.h"
 #include "ui/StatusBar.h"
 #include "ui/Translations.h"
@@ -27,6 +28,13 @@ namespace CircuitSimulator
 	{
 		constexpr double kPi = 3.14159265358979323846;
 		constexpr double kZero = 1e-9;	// values below this read as 0
+
+		// A wire or a label of a known kind of `block` (T-232: selectable while simulating, a net for the Scope).
+		bool isNetElement(const Definition& block, Id element)
+		{
+			const Label* label = block.label(element);
+			return block.wire(element) != nullptr || (label && label->kind != Label::Kind::Unknown);
+		}
 		constexpr int kWheelNotch = 120;	// QWheelEvent::angleDelta of one notch (eighths of a degree)
 		constexpr double kMenuPress = 0.2;	// s of simulated time a momentary action stays on when pressed from the menu
 
@@ -183,6 +191,8 @@ namespace CircuitSimulator
 				return true;
 			}
 		}
+		else if (const Id element = view.elementAt(event->position()); block && isNetElement(*block, element))
+			m_session.setSelection({ element });	// T-232: a wire or label is selected (nothing to edit); the Scope highlights its net's lane
 		if (!operated)
 		{
 			m_panning = true;
@@ -542,8 +552,24 @@ namespace CircuitSimulator
 		const CommandContext& context = m_session.context();
 		const std::optional<InstancePath> path = livePathOf(view);
 		const Definition* block = path ? context.project.definition(view.block()) : nullptr;
-		const Instance* instance = block ? block->instance(view.elementAt(viewport)) : nullptr;
+		const Id hit = block ? view.elementAt(viewport) : 0;
+		const Instance* instance = block ? block->instance(hit) : nullptr;
 		const Definition* part = instance ? context.project.definitionOf(*instance) : nullptr;
+		if (!part && block && isNetElement(*block, hit))
+		{
+			// T-232: a wire or label of a logic net: Add to Scope with the net's notation.
+			const QString net = ScopePanel::netNotation(context, view.block(), view.instancePath(), hit);
+			if (net.isEmpty())
+				return nullptr;
+			m_session.setSelection({ hit });
+			QMenu* menu = new QMenu(&view);
+			menu->setObjectName(QStringLiteral("operate.contextMenu"));
+			QAction* add = menu->addAction(tr("Add %1 to Scope").arg(net));
+			add->setObjectName(QStringLiteral("operate.menu.scope.net"));
+			ProjectSession& session = m_session;
+			QObject::connect(add, &QAction::triggered, menu, [&session, net]() { session.run(QStringLiteral("scope.add"), { { QStringLiteral("signal"), net } }); });
+			return menu;
+		}
 		if (!part)
 			return nullptr;
 		// The part's signals the Scope can show (T-231: booleans and enumerations, not the analog ones).

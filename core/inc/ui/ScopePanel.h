@@ -38,6 +38,12 @@ namespace CircuitSimulator
 	// (potential of an electrical pin, current, measurement, analog signal or action) with scope.unsupportedSignal. A
 	// saved lane of such a signal (a project of an older version) is not shown but kept in the project, after the shown
 	// lanes, until scope.clear (hiddenSignals(); the main window reports them once as an info message after file.open).
+	// Nets (T-232, D-071): a lane `@SIG` or `@#17` is a logic net (SignalRef::Kind::Net; a power net is refused like
+	// any analog signal). Its notation follows the net: after an edit (documentChanged) a net lane whose notation no
+	// longer names its net takes the net's notation now, so renaming the net label renames the lane. The sheet menus
+	// offer "Add to Scope" on a wire or label of a logic net (netNotation()). While the selection (both modes) holds a
+	// wire or label of a lane's net, that lane is highlighted: its row in scope.lanes in the selection colour and bold,
+	// its row in the diagram tinted (TimingLane::highlighted; not in the exports).
 	// While a run goes on the panel shows the latest frame's traces; after it stops, the last frame stays until the next
 	// run starts. A potential or pin current lane is recorded from the moment it is added (trace.add; at the start of a
 	// later run), a signal over the whole run (D-060 Q5).
@@ -143,6 +149,16 @@ namespace CircuitSimulator
 		// `source` is none.
 		static QMenu* signalMenu(QWidget* source);
 
+		// T-232: the path of the block `block`, shown at the instance path `path`, in the block the Scope resolves lanes
+		// in: livePath() while simulating, else `path` when it leads from the project's root to `block`; nullopt when
+		// the view shows no instance of that tree (a definition opened on its own).
+		static std::optional<InstancePath> scopePath(const CommandContext& context, const QUuid& block, const InstancePath& path);
+		// T-232: the notation of the net of the wire or label `element` of `block` shown at `path` ("@SIG", "@#17"),
+		// when the Scope can show it (a logic net, scopeable()); empty otherwise.
+		static QString netNotation(const CommandContext& context, const QUuid& block, const InstancePath& path, Id element);
+		// The lanes highlighted for the selection (indexes, ascending; T-232).
+		std::vector<int> highlightedLanes() const;
+
 	signals:
 		// scope.add added a lane (or found it): the dock shows.
 		void signalAdded(const QString& notation);
@@ -158,6 +174,7 @@ namespace CircuitSimulator
 			QString notation;
 			SignalRef ref;
 			QString alias;	// T-229; empty: the notation
+			bool highlighted = false;	// T-232: the selection holds a wire or label of its net
 
 			const QString& shownName() const { return alias.isEmpty() ? notation : alias; }
 		};
@@ -170,6 +187,10 @@ namespace CircuitSimulator
 		std::optional<ScopeTrace> savedTraceOf(const Lane& lane) const;
 		// Takes the aliases of the saved lanes (after an undo or redo of scope.alias).
 		void readAliases();
+		// A net lane whose notation no longer names its net takes the net's notation now (a renamed net label, T-232).
+		void followNets();
+		// Highlights the lanes of the nets of the selected wires and labels (T-232).
+		void followSelection();
 		// The lanes and window of the session's project (Project::scope), the cursors cleared.
 		void restoreSaved();
 		// Writes the lanes (by ids, resolved in the project's root) and the window into the session's project.

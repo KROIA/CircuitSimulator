@@ -88,6 +88,7 @@
 #include "tests/TST_fuseRcdUi.h"
 #include "tests/TST_scopeUi.h"
 #include "tests/TST_scopeSignalKinds.h"
+#include "tests/TST_netScope.h"
 #include "tests/TST_m5DoneWhen.h"
 #include "tests/TST_tunableUi.h"
 #include "tests/TST_analogAuthoringUi.h"

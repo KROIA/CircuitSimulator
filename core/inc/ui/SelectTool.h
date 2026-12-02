@@ -95,7 +95,9 @@ namespace CircuitSimulator
 	// (sheet.menu.resetLabel) first, enabled when the text was moved: edit.setInstanceText {x: 0, y: 0}. The Menu key
 	// opens it at the mouse. On a block instance it also
 	// offers Lock or Unlock, whichever changes the block it places (sheet.menu.lock / sheet.menu.unlock, T-096), and
-	// first Open in New Tab (the action of view.openInNewTab, T-145), when that command is registered.
+	// first Open in New Tab (the action of view.openInNewTab, T-145), when that command is registered. On a wire or a
+	// label of a logic net it ends with "Add <net> to Scope" (sheet.menu.scope.net, T-232: scope.add with
+	// ScopePanel::netNotation()); not on a power net.
 	// While the selection is pressed or dragged, the keys of edit.rotate (R) and edit.mirror (Shift+M) turn and mirror
 	// the dragged selection at once (I-050), as move mode does: the preview shows it turned about the pivot the
 	// commands use, moved by the drag's offset; the release runs edit.mirror, edit.rotate {steps} and edit.move as one

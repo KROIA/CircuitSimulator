@@ -83,6 +83,7 @@
 #include "tests/TST_starDeltaDoc.h"
 #include "tests/TST_savedScope.h"
 #include "tests/TST_scopeable.h"
+#include "tests/TST_netLanes.h"
 #include "tests/TST_staticLayerCache.h"
 #include "tests/TST_wireSegments.h"
 #include "tests/TST_wireOverlap.h"

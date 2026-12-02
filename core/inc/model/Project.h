@@ -154,7 +154,8 @@ namespace CircuitSimulator
 			Command,
 			Potential,
 			Current,
-			Measure
+			Measure,
+			Net		// T-232: the net of the wire or label `instance` (SignalRef::Kind::Net)
 		};
 
 		std::vector<Id> path;	// block instances from the root; empty = inside the root
