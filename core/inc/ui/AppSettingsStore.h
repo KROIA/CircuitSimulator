@@ -48,9 +48,11 @@ namespace CircuitSimulator
 	//   partShortcuts one key sequence per part of the standard library, key = definition id without braces
 	//   libraries     libraryFolders (the folders whose .csim files the component browser offers as libraries, T-083)
 	//   scripts       no rows: the settings dialog shows the script settings there (T-206; ScriptHost's ScriptsWidget)
-	//   updates       checkForUpdates (bool, default true: the daily update check, T-223), repository (the GitHub
-	//                 repository of the releases, "owner/name", default KROIA/CircuitSimulator; empty = the default)
-	//   updateState   lastCheck: the time of the last answered update check, ISO 8601 UTC (not shown in the dialog)
+	//   updates       checkForUpdates (bool, default true: the update check at every start, T-223, T-237), repository
+	//                 (the GitHub repository of the releases, "owner/name", default KROIA/CircuitSimulator; empty = the
+	//                 default)
+	//   updateState   lastCheck: the time of the last answered update check, ISO 8601 UTC (not shown in the dialog;
+	//                 information only since T-237, no daily limit any more)
 	//   scriptHost    userSettings: the ScriptHost user settings of the Scripts panel's engine (T-206; not shown)
 	//   window        geometry and state of the main window (base64), the component browser's collapsed sections
 	//                 (componentBrowserCollapsed, keys joined by ';'; not shown in the dialog)

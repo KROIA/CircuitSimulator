@@ -315,7 +315,7 @@ namespace CircuitSimulator
 		AS::Setting scriptUserSettings{ QStringLiteral("userSettings"), QString() };	// ScriptEngine::userSettings as compact JSON (T-206)
 		AS::ListSetting recentList{ QStringLiteral("Recent files") };	// the key since T-053
 		// T-223: the update check through GitHub Releases.
-		AS::Setting updateCheck{ AppSettingsStore::tr("Check for updates once a day"), true };
+		AS::Setting updateCheck{ AppSettingsStore::tr("Check for updates at every start"), true };
 		AS::Setting updateRepository{ AppSettingsStore::tr("GitHub repository of the releases (owner/name)"), UpdateCheck::defaultRepository() };
 		AS::Setting updateLastCheck{ QStringLiteral("lastCheck"), QString() };	// ISO 8601, UTC; empty = never
 		// T-233: the wire styles per signal type.

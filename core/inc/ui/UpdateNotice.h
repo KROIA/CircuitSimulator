@@ -1,11 +1,12 @@
 // @file UpdateNotice.h
-// @brief The update check in the window (T-223): NetworkUpdateFetcher (Qt Network) and UpdateNotice, the status-bar
-// notice "Version X available" and what its click does (portable: the release page; installed: save, download,
-// verify, run the installer, quit).
+// @brief The update check in the window (T-223, T-237): NetworkUpdateFetcher (Qt Network) and UpdateNotice, the update
+// button in the ribbon's corner and what its click does (portable: the release page; installed: save, download, verify,
+// run the installer, quit; the installer starts the app again).
 #pragma once
 
 #include "CircuitSimulator_base.h"
 #include "file/UpdateChecker.h"
+#include <QIcon>
 #include <QObject>
 #include <QPointer>
 #include <QStringList>
@@ -16,6 +17,7 @@ class QMainWindow;
 class QNetworkAccessManager;
 class QNetworkReply;
 class QProgressDialog;
+class QTabWidget;
 class QToolButton;
 
 namespace CircuitSimulator
@@ -43,18 +45,24 @@ namespace CircuitSimulator
 		std::vector<QPointer<QNetworkReply>> m_replies;
 	};
 
-	// The update check of one window (T-223, Review 3 item 15). The checker (UpdateChecker) follows the settings
+	// The update check of one window (T-223, Review 3 item 15; T-237). The checker (UpdateChecker) follows the settings
 	// (AppSettingsStore: updateCheckEnabled, updateRepository, updateLastCheck; the last check is saved when it
-	// changes). The app (main.cpp) calls checkIfDue() once after the window shows; the window itself starts no check,
-	// so a test window never opens a connection.
-	// Notice: the status bar's permanent button "statusBar.update", hidden until a check found a newer version, then
-	// "Version X available" (bold). Its click (takeUpdate):
+	// changes, as information only). The app (main.cpp) calls checkAtStart() once after the window shows, at every
+	// start; the window itself starts no check, so a test window never opens a connection.
+	// Button (T-237): the icon button "updateButton" in the top right corner of the ribbon's tab widget (its corner
+	// widget, right of the tabs), hidden until a check found a newer version, then shown highlighted: a green round
+	// download icon (icon()) on a green tinted frame, the same in the light and the dark theme. Tooltip: "Version X
+	// available (installed Y). Click to download and install." (portable: "... Click to open the release page."). While
+	// the installer downloads, the icon draws the progress as a ring (icon(percent)) and the tooltip gives the percent.
+	// A check that finds no newer version hides it again; a failed check changes nothing. Its click (takeUpdate):
 	// - portable (AppFolders::isPortable): opens the release page (UpdateRelease::htmlUrl) in the browser;
 	// - installed: the save prompt of closing the window (FileWorkflow::maySave; Cancel stops here), then the
 	//   download into downloadFolder() with the window-modal progress dialog "dialog.updateDownload" (its Cancel stops
 	//   the download), the checksum check, then the installer starts with installerArguments() (detached) and the
 	//   window closes without asking again (FileWorkflow::skipClosePrompt) and the app quits, so the installer's
-	//   AppMutex check finds it gone. A refused or failed download shows why in a message box "dialog.updateFailed".
+	//   AppMutex check finds it gone. The argument /RELAUNCH makes the installer start the new CircuitSim when it is
+	//   done (tools/installer/CircuitSimulator.iss, [Run]). A refused or failed download shows why in a message box
+	//   "dialog.updateFailed".
 	// A failed check shows nothing (one log line, UpdateChecker).
 	class CIRCUIT_SIMULATOR_API UpdateNotice : public QObject
 	{
@@ -63,14 +71,15 @@ namespace CircuitSimulator
 		using Launcher = std::function<bool(const QString& program, const QStringList& arguments)>;
 		using UrlOpener = std::function<bool(const QUrl& url)>;
 
-		UpdateNotice(QMainWindow& window, FileWorkflow& files);
+		// `ribbonTabs`: the ribbon's tab widget; the button becomes its top right corner widget.
+		UpdateNotice(QMainWindow& window, FileWorkflow& files, QTabWidget& ribbonTabs);
 		~UpdateNotice() override;
 
 		UpdateChecker& checker() { return *m_checker; }
 		QToolButton* button() const { return m_button; }
 
-		// The daily check (when on and due); asynchronous.
-		void checkIfDue();
+		// The check at the app's start (when on; every start, T-237); asynchronous.
+		void checkAtStart();
 		// Settings' "Check now" (`repository` empty: the saved one).
 		void checkNow(const QString& repository = QString());
 		// The click on the notice (see above); nothing while no update is available.
@@ -80,13 +89,22 @@ namespace CircuitSimulator
 		void setLauncher(Launcher launcher) { m_launcher = std::move(launcher); }
 		void setUrlOpener(UrlOpener opener) { m_urlOpener = std::move(opener); }
 
-		// The installer's command line: a silent upgrade that closes the programs that use its files.
-		static QStringList installerArguments() { return { QStringLiteral("/SILENT"), QStringLiteral("/CLOSEAPPLICATIONS") }; }
+		// The installer's command line: a silent upgrade that closes the programs that use its files and starts the
+		// app again when it is done (/RELAUNCH, T-237; the Setup's own switch, see CircuitSimulator.iss).
+		static QStringList installerArguments()
+		{
+			return { QStringLiteral("/SILENT"), QStringLiteral("/CLOSEAPPLICATIONS"), QStringLiteral("/RELAUNCH") };
+		}
 		// <temp>/CircuitSimulator-update
 		static QString downloadFolder();
+		// The button's icon: a green disc with a white download arrow; with `percent` (0..100) a green ring that fills
+		// with the download's progress around a green arrow.
+		static QIcon icon(int percent = -1);
 
 	private:
 		void showAvailable(const QString& version);
+		void showProgress(qint64 received, qint64 total);
+		void resetButton();
 		void closeProgress();
 		void runInstaller(const QString& path);
 		void showFailure(const QString& message);
@@ -95,6 +113,7 @@ namespace CircuitSimulator
 		FileWorkflow& m_files;
 		UpdateChecker* m_checker = nullptr;
 		QToolButton* m_button = nullptr;
+		int m_shownPercent = -2;	// the percent the button shows while downloading; -1 while unknown
 		QPointer<QProgressDialog> m_progress;
 		Launcher m_launcher;
 		UrlOpener m_urlOpener;

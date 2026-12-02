@@ -1,10 +1,9 @@
 // @file UpdateCheck.h
 // @brief UpdateCheck (T-223): the pure parts of the update check through GitHub Releases: the API address, the version
-// compare, the release and its assets, the once-a-day limit and the sha256 checksum of the installer.
+// compare, the release and its assets and the sha256 checksum of the installer.
 #pragma once
 
 #include "CircuitSimulator_base.h"
-#include <QDateTime>
 #include <QString>
 #include <QUrl>
 #include <QVersionNumber>
@@ -44,8 +43,7 @@ namespace CircuitSimulator
 	//   `CircuitSim-Setup-<version>.exe` and its checksum `CircuitSim-Setup-<version>.exe.sha256`. The checksum file
 	//   holds the lowercase or uppercase hex SHA-256, optionally followed by the file name ("<hex>  <name>", the
 	//   sha256sum format; "*<name>" too); with a name, it must be the installer's.
-	// - Once a day: a check is due when there was none, 24 hours after the last one, or when the last one is in the
-	//   future (the clock was set back).
+	// There is no daily limit any more (T-237): the app checks at every start (UpdateChecker::checkAtStart).
 	class CIRCUIT_SIMULATOR_API UpdateCheck
 	{
 	public:
@@ -77,9 +75,5 @@ namespace CircuitSimulator
 		static QString fileSha256(const QString& path);
 		// True when `expected` is a checksum and the file has it.
 		static bool verifyFile(const QString& path, const QString& expected);
-
-		// At most once a day (see above).
-		static bool isDue(const QDateTime& lastCheck, const QDateTime& now);
-		static constexpr qint64 kIntervalSeconds = 24 * 60 * 60;
 	};
 }

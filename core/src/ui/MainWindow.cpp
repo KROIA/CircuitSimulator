@@ -37,6 +37,7 @@
 #include "ui/UpdateNotice.h"
 #include "ui/WindowCommands.h"
 #include "ui/WindowFeedback.h"
+#include "RibbonWidget.h"
 #include <QAction>
 #include <QApplication>
 #include <QCloseEvent>
@@ -155,7 +156,7 @@ namespace CircuitSimulator
 		setStatusBar(m_status);
 		connect(&m_docks->messages(), &MessagesPanel::countsChanged, m_status, &StatusBar::setCounts);
 		connect(m_status, &StatusBar::messagesRequested, this, [this]() { m_docks->showMessages(); });
-		m_updates = new UpdateNotice(*this, *m_files);	// T-223: its notice in the status bar
+		m_updates = new UpdateNotice(*this, *m_files, *m_mainRibbon->ribbon()->getTabWidget());	// T-237: its button in the ribbon's corner
 
 		connect(m_session, &ProjectSession::modeChanged, this, [this]() { updateMode(); });
 		connect(m_session, &ProjectSession::commandFinished, this, [this](const QString& id, bool ok) {

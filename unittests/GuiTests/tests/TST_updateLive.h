@@ -5,9 +5,10 @@
 // - check: UpdateChecker::checkNow finds 0.6.99 (newer than the app), its release page and both assets;
 // - download: apply() (installed mode) into .claude/tmp/update-live/ gives installerReady; size and SHA-256 match the
 //   published values; a tampered checksum (the real download, its .sha256 rewritten) gives installFailed and no files;
-// - notice: a MainWindow (temporary settings folder) shows "Version 0.6.99 available"; its click downloads, verifies and
-//   calls the injected launcher stub with the installer and installerArguments(). The stub starts NO process, the
-//   window's close is refused (so the app does not quit), the download is deleted at the end.
+// - notice: a MainWindow (temporary settings folder) shows the update button (T-237, text "Version 0.6.99 available");
+//   its click downloads, verifies and calls the injected launcher stub with the installer and installerArguments().
+//   The stub starts NO process, the window's close is refused (so the app does not quit), the download is deleted at
+//   the end.
 // Never runs the downloaded Setup. Everything it downloads lands under .claude/tmp/update-live/ and is deleted.
 #pragma once
 
@@ -16,6 +17,7 @@
 #include "UnitTest_Gui.h"
 #include "ForeignInputGuard.h"
 #include "tests/TST_fileWorkflow.h"
+#include "tests/TST_updateNotice.h"
 #include <QApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -23,7 +25,6 @@
 #include <QEvent>
 #include <QFile>
 #include <QFileInfo>
-#include <QStatusBar>
 #include <QToolButton>
 #include <memory>
 #include <optional>
@@ -89,40 +90,8 @@ namespace UpdateLiveTestHelpers
 		void cancel() override { inner->cancel(); }
 	};
 
-	// Refuses the window's close (counts it), so the update's "close the window and quit" does not end the test app.
-	class CloseRefuser : public QObject
-	{
-	public:
-		int closes = 0;
-		bool eventFilter(QObject* watched, QEvent* event) override
-		{
-			if (event->type() == QEvent::Close)
-			{
-				++closes;
-				event->ignore();
-				return true;
-			}
-			return QObject::eventFilter(watched, event);
-		}
-	};
-
-	// Points TMP/TEMP (QDir::tempPath, so UpdateNotice::downloadFolder) at `folder` while it lives.
-	struct TempRedirect
-	{
-		QByteArray tmp = qgetenv("TMP");
-		QByteArray temp = qgetenv("TEMP");
-		explicit TempRedirect(const QString& folder)
-		{
-			QDir().mkpath(folder);
-			qputenv("TMP", QDir::toNativeSeparators(folder).toLocal8Bit());
-			qputenv("TEMP", QDir::toNativeSeparators(folder).toLocal8Bit());
-		}
-		~TempRedirect()
-		{
-			qputenv("TMP", tmp);
-			qputenv("TEMP", temp);
-		}
-	};
+	using UpdateNoticeTestHelpers::CloseRefuser;
+	using UpdateNoticeTestHelpers::TempRedirect;
 
 	// Runs one check through `checker` and waits for its result.
 	inline std::optional<UpdateChecker::Result> checkAndWait(UpdateChecker& checker, qint64& elapsedMs)
@@ -317,7 +286,7 @@ private:
 			CloseRefuser refuser;
 			window.installEventFilter(&refuser);
 
-			QToolButton* notice = window.statusBar()->findChild<QToolButton*>(QStringLiteral("statusBar.update"));
+			QToolButton* notice = UpdateNoticeTestHelpers::updateButton(window);	// T-237: in the ribbon's corner
 			TEST_ASSERT(notice != nullptr);
 			if (!notice)
 				return;
@@ -347,7 +316,7 @@ private:
 			TEST_MESSAGE("launcher program " + program.toStdString() + ", arguments " + arguments.join(' ').toStdString());
 			const QString expected = QDir::toNativeSeparators(QDir(downloadFolder).filePath(kSetupName));
 			TEST_COMPARE(program, expected);
-			TEST_COMPARE(arguments, (QStringList{ QStringLiteral("/SILENT"), QStringLiteral("/CLOSEAPPLICATIONS") }));
+			TEST_COMPARE(arguments, (QStringList{ QStringLiteral("/SILENT"), QStringLiteral("/CLOSEAPPLICATIONS"), QStringLiteral("/RELAUNCH") }));
 			TEST_COMPARE(arguments, UpdateNotice::installerArguments());
 			downloaded = QDir::fromNativeSeparators(program);
 			TEST_COMPARE(QFileInfo(downloaded).size(), kSetupSize);

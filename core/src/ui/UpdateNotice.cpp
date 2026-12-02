@@ -1,6 +1,6 @@
 // @file UpdateNotice.cpp
-// @brief NetworkUpdateFetcher (Qt Network) and UpdateNotice: the status-bar notice and the update's download and
-// installer start (T-223).
+// @brief NetworkUpdateFetcher (Qt Network) and UpdateNotice: the update button in the ribbon's corner and the update's
+// download and installer start (T-223, T-237).
 #include "ui/UpdateNotice.h"
 #include "ui/AppSettingsStore.h"
 #include "ui/FileWorkflow.h"
@@ -14,9 +14,12 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPixmap>
 #include <QProcess>
 #include <QProgressDialog>
-#include <QStatusBar>
+#include <QTabWidget>
 #include <QTimer>
 #include <QToolButton>
 #include <algorithm>
@@ -27,6 +30,57 @@ namespace CircuitSimulator
 	{
 		constexpr int kJsonTimeoutMs = 30000;
 		constexpr int kDownloadTimeoutMs = 60000;	// without data
+		constexpr int kButtonIconSize = 18;
+
+		// The button's green: readable on the light and the dark theme's window colour, with a white arrow on it.
+		QColor updateGreen(int alpha = 255)
+		{
+			return QColor(0x2e, 0xa0, 0x43, alpha);
+		}
+
+		// A down arrow onto a base line, centred in the square `box`, drawn with `pen`.
+		void drawArrow(QPainter& painter, const QRectF& box, const QPen& pen)
+		{
+			const qreal w = box.width();
+			const QPointF c = box.center();
+			painter.setPen(pen);
+			painter.setBrush(Qt::NoBrush);
+			painter.drawLine(QPointF(c.x(), c.y() - w * 0.24), QPointF(c.x(), c.y() + w * 0.12));
+			QPainterPath head;
+			head.moveTo(c.x() - w * 0.17, c.y() - w * 0.03);
+			head.lineTo(c.x(), c.y() + w * 0.14);
+			head.lineTo(c.x() + w * 0.17, c.y() - w * 0.03);
+			painter.drawPath(head);
+			painter.drawLine(QPointF(c.x() - w * 0.2, c.y() + w * 0.27), QPointF(c.x() + w * 0.2, c.y() + w * 0.27));
+		}
+
+		// percent < 0: the green disc with the white arrow; else the progress ring around a green arrow.
+		QPixmap iconPixmap(int size, int percent)
+		{
+			QPixmap pixmap(size, size);
+			pixmap.fill(Qt::transparent);
+			QPainter painter(&pixmap);
+			painter.setRenderHint(QPainter::Antialiasing);
+			const qreal s = size;
+			if (percent < 0)
+			{
+				painter.setPen(Qt::NoPen);
+				painter.setBrush(updateGreen());
+				painter.drawEllipse(QRectF(0.5, 0.5, s - 1.0, s - 1.0));
+				drawArrow(painter, QRectF(0, 0, s, s), QPen(Qt::white, s * 0.11, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+				return pixmap;
+			}
+			const qreal ring = s * 0.12;
+			const QRectF circle(ring / 2 + 0.5, ring / 2 + 0.5, s - ring - 1.0, s - ring - 1.0);
+			painter.setBrush(Qt::NoBrush);
+			painter.setPen(QPen(updateGreen(70), ring));
+			painter.drawEllipse(circle);
+			painter.setPen(QPen(updateGreen(), ring, Qt::SolidLine, Qt::FlatCap));
+			painter.drawArc(circle, 90 * 16, -(std::clamp(percent, 0, 100) * 360 * 16 / 100));	// clockwise from the top
+			drawArrow(painter, QRectF(0, 0, s, s).adjusted(s * 0.12, s * 0.12, -s * 0.12, -s * 0.12),
+					  QPen(updateGreen(), s * 0.1, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+			return pixmap;
+		}
 
 		QNetworkRequest makeRequest(const QUrl& url, int timeout, const QByteArray& accept)
 		{
@@ -127,7 +181,7 @@ namespace CircuitSimulator
 				reply->abort();	// finished: done(false)
 	}
 
-	UpdateNotice::UpdateNotice(QMainWindow& window, FileWorkflow& files)
+	UpdateNotice::UpdateNotice(QMainWindow& window, FileWorkflow& files, QTabWidget& ribbonTabs)
 		: QObject(&window)
 		, m_window(window)
 		, m_files(files)
@@ -143,17 +197,26 @@ namespace CircuitSimulator
 		connect(&settings, &AppSettingsStore::updateRepositoryChanged, this, [this](const QString& repository) { m_checker->setRepository(repository); });
 		connect(m_checker, &UpdateChecker::lastCheckChanged, this, [](const QDateTime& when) { AppSettingsStore::instance().setUpdateLastCheck(when); });
 
-		m_button = new QToolButton(window.statusBar());
-		m_button->setObjectName("statusBar.update");
-		m_button->setAutoRaise(true);
-		m_button->setStyleSheet(QStringLiteral("QToolButton { font-weight: bold; }"));
+		// T-237: the icon button in the ribbon's top right corner (right of the tabs), hidden until an update is found.
+		m_button = new QToolButton(&ribbonTabs);
+		m_button->setObjectName("updateButton");
+		m_button->setAccessibleName(tr("Update available"));
+		m_button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+		m_button->setIconSize(QSize(kButtonIconSize, kButtonIconSize));
+		m_button->setIcon(icon());
+		m_button->setCursor(Qt::PointingHandCursor);
+		// Highlighted: a green tinted frame, the same in light and dark (the tint lets the window colour through).
+		m_button->setStyleSheet(QStringLiteral("QToolButton#updateButton { background-color: rgba(46, 160, 67, 40); "
+											   "border: 1px solid rgb(46, 160, 67); border-radius: 4px; padding: 1px 4px; margin: 1px 4px 1px 2px; }"
+											   "QToolButton#updateButton:hover { background-color: rgba(46, 160, 67, 90); }"
+											   "QToolButton#updateButton:pressed { background-color: rgba(46, 160, 67, 140); }"));
+		ribbonTabs.setCornerWidget(m_button, Qt::TopRightCorner);
 		m_button->hide();
-		window.statusBar()->insertPermanentWidget(0, m_button);
 		connect(m_button, &QToolButton::clicked, this, &UpdateNotice::takeUpdate);
 
 		connect(m_checker, &UpdateChecker::updateAvailable, this, &UpdateNotice::showAvailable);
 		connect(m_checker, &UpdateChecker::checkFinished, this, [this](UpdateChecker::Result result) {
-			if (result == UpdateChecker::Result::UpToDate)
+			if (result == UpdateChecker::Result::UpToDate && !m_checker->isDownloading())
 				m_button->hide();
 		});
 		connect(m_checker, &UpdateChecker::openPage, this, [this](const QUrl& url) {
@@ -162,20 +225,13 @@ namespace CircuitSimulator
 			else
 				QDesktopServices::openUrl(url);
 		});
-		connect(m_checker, &UpdateChecker::downloadProgress, this, [this](qint64 received, qint64 total) {
-			if (!m_progress)
-				return;
-			if (total > 0)
-			{
-				m_progress->setMaximum(1000);
-				m_progress->setValue(int(std::clamp<qint64>(received * 1000 / total, 0, 1000)));
-			}
-			else
-				m_progress->setMaximum(0);	// busy indicator while the size is unknown
-		});
+		connect(m_checker, &UpdateChecker::downloadProgress, this, &UpdateNotice::showProgress);
 		connect(m_checker, &UpdateChecker::installerReady, this, &UpdateNotice::runInstaller);
 		connect(m_checker, &UpdateChecker::installFailed, this, &UpdateNotice::showFailure);
-		connect(m_checker, &UpdateChecker::installCancelled, this, &UpdateNotice::closeProgress);
+		connect(m_checker, &UpdateChecker::installCancelled, this, [this]() {
+			closeProgress();
+			resetButton();
+		});
 	}
 
 	UpdateNotice::~UpdateNotice() = default;
@@ -185,9 +241,17 @@ namespace CircuitSimulator
 		return QDir(QDir::tempPath()).filePath(QStringLiteral("CircuitSimulator-update"));
 	}
 
-	void UpdateNotice::checkIfDue()
+	QIcon UpdateNotice::icon(int percent)
 	{
-		m_checker->checkIfDue();
+		QIcon result;
+		for (const int size : { 16, 18, 24, 32, 36, 48 })
+			result.addPixmap(iconPixmap(size, percent));
+		return result;
+	}
+
+	void UpdateNotice::checkAtStart()
+	{
+		m_checker->checkAtStart();
 	}
 
 	void UpdateNotice::checkNow(const QString& repository)
@@ -197,12 +261,42 @@ namespace CircuitSimulator
 
 	void UpdateNotice::showAvailable(const QString& version)
 	{
-		m_button->setText(tr("Version %1 available").arg(version));
-		m_button->setToolTip(m_checker->isPortable() ? tr("Opens the release page of version %1 in the browser.").arg(version)
-													 : tr("Downloads and installs version %1. Circuit Simulator closes for the installation; "
-														  "you are asked to save your changes first.")
-														   .arg(version));
+		CS_UNUSED(version);	// resetButton reads it from the checker
+		resetButton();
 		m_button->show();
+	}
+
+	void UpdateNotice::resetButton()
+	{
+		m_shownPercent = -2;
+		m_button->setIcon(icon());
+		const QString version = m_checker->available() ? m_checker->available()->version : QString();
+		const QString installed = m_checker->currentVersion();
+		m_button->setText(tr("Version %1 available").arg(version));	// for screen readers; the button shows its icon only
+		m_button->setToolTip(m_checker->isPortable() ? tr("Version %1 available (installed %2). Click to open the release page.").arg(version, installed)
+													 : tr("Version %1 available (installed %2). Click to download and install.").arg(version, installed));
+	}
+
+	void UpdateNotice::showProgress(qint64 received, qint64 total)
+	{
+		if (m_progress)
+		{
+			if (total > 0)
+			{
+				m_progress->setMaximum(1000);
+				m_progress->setValue(int(std::clamp<qint64>(received * 1000 / total, 0, 1000)));
+			}
+			else
+				m_progress->setMaximum(0);	// busy indicator while the size is unknown
+		}
+		const int percent = total > 0 ? int(std::clamp<qint64>(received * 100 / total, 0, 100)) : -1;
+		if (percent == m_shownPercent)
+			return;
+		m_shownPercent = percent;
+		const QString version = m_checker->available() ? m_checker->available()->version : QString();
+		m_button->setIcon(icon(std::max(percent, 0)));
+		m_button->setToolTip(percent < 0 ? tr("Downloading version %1...").arg(version)
+										 : tr("Downloading version %1: %2 %").arg(version).arg(percent));
 	}
 
 	void UpdateNotice::takeUpdate()
@@ -227,6 +321,7 @@ namespace CircuitSimulator
 		m_progress->setAttribute(Qt::WA_DeleteOnClose);
 		connect(m_progress, &QProgressDialog::canceled, m_checker, &UpdateChecker::cancelDownload);
 		m_progress->show();
+		showProgress(0, -1);
 		m_checker->apply(downloadFolder());
 	}
 
@@ -242,6 +337,7 @@ namespace CircuitSimulator
 	void UpdateNotice::showFailure(const QString& message)
 	{
 		closeProgress();
+		resetButton();
 		QMessageBox box(QMessageBox::Warning, tr("Update"), tr("The update could not be installed."), QMessageBox::Ok, &m_window);
 		box.setObjectName("dialog.updateFailed");
 		box.setInformativeText(message);
@@ -251,6 +347,7 @@ namespace CircuitSimulator
 	void UpdateNotice::runInstaller(const QString& path)
 	{
 		closeProgress();
+		resetButton();
 		const QString program = QDir::toNativeSeparators(path);
 		const bool started = m_launcher ? m_launcher(program, installerArguments()) : QProcess::startDetached(program, installerArguments());
 		if (!started)

@@ -74,12 +74,10 @@ namespace CircuitSimulator
 		m_repository = normalized.isEmpty() ? UpdateCheck::defaultRepository() : normalized;
 	}
 
-	UpdateChecker::Result UpdateChecker::checkIfDue()
+	UpdateChecker::Result UpdateChecker::checkAtStart()
 	{
 		if (!m_enabled)
 			return Result::Disabled;
-		if (!UpdateCheck::isDue(m_lastCheck, now()))
-			return Result::NotDue;
 		return startCheck(m_repository);
 	}
 

@@ -75,4 +75,26 @@ Repeat steps 2–8 with "Install for all users" in step 2. Upgrading must keep t
 step 8, and no wizard pages. With the app running and `/SUPPRESSMSGBOXES`, Setup must not install over it: it stops
 at the running-app check. Note what happens, for T-223.
 
+## Relaunch after the update (T-237, from the second release with T-237 on)
+
+The app passes `/RELAUNCH` since T-237; an older app (0.6.x) does not, so its update does not start the new version.
+
+1. With the app closed, run `CircuitSim-Setup-<new>.exe /SILENT /CLOSEAPPLICATIONS /RELAUNCH` over the previous
+   release (per user).
+   - [ ] No wizard pages; when Setup is done, the new CircuitSim starts by itself, as the signed-in user, and its About
+     dialog shows the new version.
+   - [ ] For an all-users install (Setup elevated): the started CircuitSim is not elevated (Task Manager, Details,
+     column "Elevated": No).
+2. Run `CircuitSim-Setup-<new>.exe /SILENT /CLOSEAPPLICATIONS` (without `/RELAUNCH`).
+   - [ ] Nothing starts after the install.
+3. Run `CircuitSim-Setup-<new>.exe` normally (the wizard).
+   - [ ] The last page offers "Launch Circuit Simulator", unticked. Finish without ticking it: nothing starts.
+4. **In the app** (a release that is older than the newest GitHub release): start it with the update check on.
+   - [ ] A few seconds after the start, the green update button shows at the top right, right of the ribbon tabs, in
+     the light and the dark theme. Its tooltip names the new and the installed version.
+   - [ ] Click it: the save prompt (with changes), the progress window and the ring on the button, then the app closes,
+     Setup runs without pages, and the new version starts by itself.
+   - [ ] Start the app again: the button stays hidden (up to date). Without network: no message, the button stays
+     hidden.
+
 Record the result (date, versions, pass or fail per check) in the release notes of the task.

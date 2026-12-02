@@ -1,5 +1,5 @@
 // @file UpdateCheck.cpp
-// @brief UpdateCheck: repository and version parsing, the release JSON, the checksum file and the daily limit (T-223).
+// @brief UpdateCheck: repository and version parsing, the release JSON, and the checksum file (T-223).
 #include "file/UpdateCheck.h"
 #include <QCryptographicHash>
 #include <QFile>
@@ -139,12 +139,5 @@ namespace CircuitSimulator
 		if (!hex.match(wanted).hasMatch())
 			return false;
 		return fileSha256(path) == wanted;
-	}
-
-	bool UpdateCheck::isDue(const QDateTime& lastCheck, const QDateTime& now)
-	{
-		if (!lastCheck.isValid() || lastCheck > now)
-			return true;
-		return lastCheck.secsTo(now) >= kIntervalSeconds;
 	}
 }

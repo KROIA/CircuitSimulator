@@ -319,7 +319,7 @@ namespace CircuitSimulator
 		QToolButton* check = new QToolButton(row);
 		check->setObjectName("settings.updates.checkNow");
 		check->setText(tr("Check now"));
-		check->setToolTip(tr("Looks for a newer version now, also when the daily check is off or ran today."));
+		check->setToolTip(tr("Looks for a newer version now, also when the check at start is off."));
 		QLabel* status = new QLabel(row);
 		status->setObjectName("settings.updates.status");
 		layout->insertWidget(layout->indexOf(input) + 1, check);
@@ -341,7 +341,6 @@ namespace CircuitSimulator
 				status->setText(tr("Checking..."));
 				break;
 			case UpdateChecker::Result::Disabled:
-			case UpdateChecker::Result::NotDue:
 				break;
 			}
 		};

@@ -162,7 +162,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Check for updates once a day</source>
+        <source>Check for updates at every start</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4088,7 +4088,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Looks for a newer version now, also when the daily check is off or ran today.</source>
+        <source>Looks for a newer version now, also when the check at start is off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5601,11 +5601,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Opens the release page of version %1 in the browser.</source>
+        <source>Update available</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Downloads and installs version %1. Circuit Simulator closes for the installation; you are asked to save your changes first.</source>
+        <source>Version %1 available (installed %2). Click to open the release page.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Version %1 available (installed %2). Click to download and install.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading version %1...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading version %1: %2 %</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -136,7 +136,7 @@ namespace CircuitSimulator
 		StatusBar& status() { return *m_status; }
 		SimulationControls& simulationControls() { return *m_simulation; }
 		FileWorkflow& files() { return *m_files; }
-		// The update check and its status-bar notice (T-223); the app starts the daily check, the window does not.
+		// The update check and its button in the ribbon's corner (T-223, T-237); the app starts the check, the window does not.
 		UpdateNotice& updates() { return *m_updates; }
 		AppTheme& appTheme() { return *m_theme; }
 		ComponentBrowser& componentBrowser();

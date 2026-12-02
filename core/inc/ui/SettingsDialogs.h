@@ -46,7 +46,7 @@ namespace CircuitSimulator
 	// it; other keys and pasting do nothing.
 	// Group General (T-147): the data folder field "settings.dataFolder" (empty = the default, shown as its placeholder;
 	// AppFolders::userDataDirectory) with a Browse button "settings.dataFolder.browse".
-	// Group Updates (T-223): the checkbox "settings.updates.enabled" (check once a day), the repository field
+	// Group Updates (T-223): the checkbox "settings.updates.enabled" (check at every start, T-237), the repository field
 	// "settings.updates.repository", and on the checkbox's row the button "settings.updates.checkNow" with the result
 	// label "settings.updates.status" (checking, up to date, version X available, the check failed). Check now runs
 	// UpdateNotice::checkNow with the repository in the field, whether the checkbox is on or not, and needs

@@ -162,8 +162,8 @@
         <translation>Bibliotheksordner</translation>
     </message>
     <message>
-        <source>Check for updates once a day</source>
-        <translation>Einmal täglich nach Aktualisierungen suchen</translation>
+        <source>Check for updates at every start</source>
+        <translation>Bei jedem Start nach Aktualisierungen suchen</translation>
     </message>
     <message>
         <source>GitHub repository of the releases (owner/name)</source>
@@ -4088,8 +4088,8 @@
         <translation>Jetzt prüfen</translation>
     </message>
     <message>
-        <source>Looks for a newer version now, also when the daily check is off or ran today.</source>
-        <translation>Sucht jetzt nach einer neueren Version, auch wenn die tägliche Prüfung aus ist oder heute schon lief.</translation>
+        <source>Looks for a newer version now, also when the check at start is off.</source>
+        <translation>Sucht jetzt nach einer neueren Version, auch wenn die Prüfung beim Start aus ist.</translation>
     </message>
     <message>
         <source>Version %1 is available.</source>
@@ -5601,12 +5601,24 @@
         <translation>Version %1 verfügbar</translation>
     </message>
     <message>
-        <source>Opens the release page of version %1 in the browser.</source>
-        <translation>Öffnet die Release-Seite von Version %1 im Browser.</translation>
+        <source>Update available</source>
+        <translation>Aktualisierung verfügbar</translation>
     </message>
     <message>
-        <source>Downloads and installs version %1. Circuit Simulator closes for the installation; you are asked to save your changes first.</source>
-        <translation>Lädt Version %1 herunter und installiert sie. Circuit Simulator wird für die Installation geschlossen; vorher werden Sie gefragt, ob Sie Ihre Änderungen speichern möchten.</translation>
+        <source>Version %1 available (installed %2). Click to open the release page.</source>
+        <translation>Version %1 verfügbar (installiert: %2). Klicken öffnet die Release-Seite.</translation>
+    </message>
+    <message>
+        <source>Version %1 available (installed %2). Click to download and install.</source>
+        <translation>Version %1 verfügbar (installiert: %2). Klicken lädt sie herunter und installiert sie.</translation>
+    </message>
+    <message>
+        <source>Downloading version %1...</source>
+        <translation>Version %1 wird heruntergeladen...</translation>
+    </message>
+    <message>
+        <source>Downloading version %1: %2 %</source>
+        <translation>Version %1 wird heruntergeladen: %2 %</translation>
     </message>
     <message>
         <source>Downloading Circuit Simulator %1...</source>
