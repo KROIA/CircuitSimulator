@@ -666,6 +666,10 @@
         <translation>Keine Versionshinweise.</translation>
     </message>
     <message>
+        <source>No changes shown for this version</source>
+        <translation>Für diese Version werden keine Änderungen angezeigt</translation>
+    </message>
+    <message>
         <source>No release notes were found.</source>
         <translation>Keine Versionshinweise gefunden.</translation>
     </message>

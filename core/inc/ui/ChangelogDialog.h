@@ -9,6 +9,7 @@
 #include <QColor>
 #include <QDialog>
 #include <QIcon>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <vector>
@@ -27,8 +28,11 @@ namespace CircuitSimulator
 	// - header: the download icon, "N new versions since yours", "M changes · from GitHub Releases" and the pills
 	//   "<installed> installed" -> "<newest> newest";
 	// - filter chips "changelog.chip.<key>" (key "all", "features", "ui", one "module:<name>" per module that has
-	//   entries, "bugfixes") with their entry counts; one is checked and shows only its topic. The search box
-	//   "changelog.search" keeps the entries whose text or details (in the UI language) contain its text;
+	//   entries, "files", other topics, "bugfixes"; one per topic present) with their entry counts. Each chip is an
+	//   on/off toggle (checked = on, tinted in the topic colour); all are on at first, an off chip hides its topic's
+	//   entries. "All" is checked while every chip is on; a click turns every chip on, or off when all are on. The
+	//   search box "changelog.search" keeps the entries whose text or details (in the UI language) contain its text,
+	//   together with the chips. Release notes (no changelog.json) are filtered only by the search;
 	// - left: one item "changelog.nav.<version>" per version (newest first; date and number of changes), a click
 	//   scrolls to that version; the installed version at the bottom, dimmed and disabled. The item of the version at
 	//   the top of the list is marked;
@@ -37,7 +41,9 @@ namespace CircuitSimulator
 	//   order of the file (icon and colour per topic, the count of matching entries), rows with a kind badge (new +,
 	//   improved arrow, fixed tick, changed !), the text and an optional details line. A group with more than 3 matching
 	//   entries shows 3 and the button "changelog.more" ("+N more · show all"); a search shows all matches. A release
-	//   without changelog.json shows its release notes as plain text. The status line "changelog.status" says
+	//   without changelog.json shows its release notes as plain text. A version whose entries the chips all hide stays
+	//   in the list with the muted line "changelog.empty"; a search hides the versions without a match and shows
+	//   "changelog.noMatch" when nothing matches. The status line "changelog.status" says
 	//   "Loading..." or that the changes could not be loaded;
 	// - footer: the legend, "changelog.close" and the primary button "changelog.install" (installRequested).
 	// Texts of the entries come in uiLanguage(), else in English.
@@ -55,9 +61,11 @@ namespace CircuitSimulator
 		// The quiet "could not be loaded" line.
 		void showFailed();
 
-		// "all" or a chip's topic key; unknown keys are ignored.
-		void setFilter(const QString& key);
-		QString filter() const { return m_filter; }
+		// Turns a chip's topic on (its entries are shown) or off; "all" turns every chip on or off. Unknown keys are
+		// ignored.
+		void setTopicShown(const QString& key, bool shown);
+		// Whether the chip `key` is on; "all": every chip is on.
+		bool isTopicShown(const QString& key) const;
 		void setSearchText(const QString& text);
 		// Scrolls the list so that the section of `version` is at the top.
 		void scrollToVersion(const QString& version);
@@ -94,6 +102,7 @@ namespace CircuitSimulator
 
 		void clearContent();
 		void rebuildChips();
+		void updateChips();
 		void rebuildNavigation();
 		void applyFilter();
 		void updatePinnedHeader();
@@ -103,7 +112,7 @@ namespace CircuitSimulator
 		QString m_installed;
 		QString m_newest;
 		QString m_language;
-		QString m_filter = QStringLiteral("all");
+		QSet<QString> m_hiddenTopics;	// the topics whose chips are off
 		QString m_search;
 		std::vector<ReleaseChanges> m_releases;
 		std::vector<Section*> m_sections;

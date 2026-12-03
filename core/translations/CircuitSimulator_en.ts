@@ -666,6 +666,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>No changes shown for this version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>No release notes were found.</source>
         <translation type="unfinished"></translation>
     </message>

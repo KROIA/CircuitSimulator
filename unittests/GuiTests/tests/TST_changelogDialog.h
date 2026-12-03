@@ -2,12 +2,13 @@
 // @brief The "What's new" dialog (T-239): built from the fixtures update/releases.json and changelog-0.7.x.json
 // through a fake fetcher (no network): installed 0.6.0, newest 0.7.1 gives four sections (0.7.1, 0.7.0 from
 // changelog.json; 0.6.2 with an invalid asset and 0.6.1 without one show their release notes), topic groups in file
-// order, the filter chips with their counts (All 20, one chip per module present), a chip filter, the search, the
+// order, the filter chips with their counts (All 20, one chip per topic present), the chips as on/off toggles (all on
+// at first, one or two off, the All chip; T-240), the search together with an off chip, the
 // collapsed group ("+2 more · show all"), the version list (a click scrolls to the version, the installed one is
 // disabled). The update button's context menu: What's new, Download and install, Open the release page, disabled
 // before an update is known; the dialog's install button takes the update (portable: the release page); offline the
 // dialog shows its quiet "could not be loaded" line and no message box. Review aid: with CS_UPDATE_SCREENSHOTS the
-// dialog is written there (as shown, light, dark, scrolled).
+// dialog is written there (as shown, light, dark, scrolled, two chips off).
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -115,10 +116,17 @@ private:
 					 (QStringList{ QStringLiteral("features"), QStringLiteral("module:logic"), QStringLiteral("module:electrical"),
 								   QStringLiteral("files"), QStringLiteral("performance") }));
 		TEST_ASSERT(dialog.visibleTopics(QStringLiteral("0.6.1")).isEmpty());
-		// Chips: All, New features, User interface, the modules present, Bug fixes.
+		// Chips: All, New features, User interface, the modules present, Files, other topics, Bug fixes; all on.
 		TEST_COMPARE(dialog.chipKeys(), (QStringList{ QStringLiteral("all"), QStringLiteral("features"), QStringLiteral("ui"),
 													  QStringLiteral("module:pneumatics"), QStringLiteral("module:logic"),
-													  QStringLiteral("module:electrical"), QStringLiteral("bugfixes") }));
+													  QStringLiteral("module:electrical"), QStringLiteral("files"),
+													  QStringLiteral("performance"), QStringLiteral("bugfixes") }));
+		for (const QString& key : dialog.chipKeys())
+		{
+			QAbstractButton* chip = dialog.findChild<QAbstractButton*>(QStringLiteral("changelog.chip.") + key);
+			TEST_ASSERT_M(chip && chip->isCheckable() && chip->isChecked(), key.toStdString());
+			TEST_ASSERT_M(dialog.isTopicShown(key), key.toStdString());
+		}
 		TEST_COMPARE(dialog.chipCount(QStringLiteral("all")), 20);
 		TEST_COMPARE(dialog.chipCount(QStringLiteral("features")), 5);
 		TEST_COMPARE(dialog.chipCount(QStringLiteral("ui")), 2);
@@ -126,7 +134,9 @@ private:
 		TEST_COMPARE(dialog.chipCount(QStringLiteral("module:logic")), 4);
 		TEST_COMPARE(dialog.chipCount(QStringLiteral("module:electrical")), 2);
 		TEST_COMPARE(dialog.chipCount(QStringLiteral("bugfixes")), 3);
-		TEST_COMPARE(dialog.chipCount(QStringLiteral("files")), -1);
+		TEST_COMPARE(dialog.chipCount(QStringLiteral("files")), 2);
+		TEST_COMPARE(dialog.chipCount(QStringLiteral("performance")), 1);
+		TEST_COMPARE(dialog.chipCount(QStringLiteral("unknown")), -1);
 		// 0.7.1: 6; 0.7.0: features and logic collapsed to 3 each, + 2 + 2 + 1.
 		TEST_COMPARE(dialog.visibleEntryCount(), 17);
 		// Header and the release notes of the releases without a valid changelog.json.
@@ -158,16 +168,37 @@ private:
 		dialog.setReleases(releases());
 		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(dialog));
 
-		// The New features chip: only 0.7.0's group, collapsed to 3; "show all" opens it.
-		QAbstractButton* chip = dialog.findChild<QAbstractButton*>(QStringLiteral("changelog.chip.features"));
-		TEST_ASSERT(chip != nullptr);
-		if (!chip)
+		const auto chipOf = [&dialog](const QString& key) { return dialog.findChild<QAbstractButton*>(QStringLiteral("changelog.chip.") + key); };
+		const auto emptyLineOf = [&dialog](const QString& version) {
+			QWidget* section = dialog.findChild<QWidget*>(QStringLiteral("changelog.section.") + version);
+			return section ? section->findChild<QLabel*>(QStringLiteral("changelog.empty")) : nullptr;
+		};
+		const QStringList versions{ QStringLiteral("0.7.1"), QStringLiteral("0.7.0"), QStringLiteral("0.6.2"), QStringLiteral("0.6.1") };
+		QAbstractButton* all = chipOf(QStringLiteral("all"));
+		QAbstractButton* chip = chipOf(QStringLiteral("features"));
+		QAbstractButton* ui = chipOf(QStringLiteral("ui"));
+		QAbstractButton* fixes = chipOf(QStringLiteral("bugfixes"));
+		QAbstractButton* pneumatics = chipOf(QStringLiteral("module:pneumatics"));
+		TEST_ASSERT(all && chip && ui && fixes && pneumatics);
+		if (!all || !chip || !ui || !fixes || !pneumatics)
 			return;
+		TEST_ASSERT(all->isChecked() && dialog.isTopicShown(QStringLiteral("all")));
+		TEST_COMPARE(dialog.visibleEntryCount(), 17);
+
+		// One chip off hides its topic (All is no longer checked); on again shows it.
 		TEST_ASSERT(UnitTest::Gui::click(chip));
-		TEST_COMPARE(dialog.filter(), QStringLiteral("features"));
-		TEST_ASSERT(chip->isChecked());
-		TEST_COMPARE(dialog.visibleVersions(), QStringList{ QStringLiteral("0.7.0") });
-		TEST_COMPARE(dialog.visibleEntryCount(), 3);
+		TEST_ASSERT(!chip->isChecked());
+		TEST_ASSERT(!dialog.isTopicShown(QStringLiteral("features")));
+		TEST_ASSERT(!all->isChecked() && !dialog.isTopicShown(QStringLiteral("all")));
+		TEST_COMPARE(dialog.visibleTopics(QStringLiteral("0.7.0")),
+					 (QStringList{ QStringLiteral("module:logic"), QStringLiteral("module:electrical"), QStringLiteral("files"), QStringLiteral("performance") }));
+		TEST_COMPARE(dialog.visibleEntryCount(), 14);
+		TEST_COMPARE(dialog.visibleVersions(), versions);
+		TEST_ASSERT(UnitTest::Gui::click(chip));
+		TEST_ASSERT(chip->isChecked() && all->isChecked());
+		TEST_COMPARE(dialog.visibleEntryCount(), 17);
+
+		// The New features group is collapsed to 3; "show all" opens it.
 		QWidget* group = dialog.findChild<QWidget*>(QStringLiteral("changelog.group.0.7.0.features"));
 		QPushButton* more = group ? group->findChild<QPushButton*>(QStringLiteral("changelog.more")) : nullptr;
 		TEST_ASSERT(more && !more->isHidden());
@@ -175,18 +206,56 @@ private:
 			return;
 		TEST_COMPARE(more->text(), QStringLiteral("+2 more · show all"));
 		TEST_ASSERT(UnitTest::Gui::click(more));
-		TEST_COMPARE(dialog.visibleEntryCount(), 5);
+		TEST_COMPARE(dialog.visibleEntryCount(), 19);
 		TEST_ASSERT(more->isHidden());
 
-		// A module chip.
-		dialog.setFilter(QStringLiteral("module:electrical"));
-		TEST_COMPARE(dialog.visibleEntryCount(), 2);
-		TEST_COMPARE(dialog.visibleTopics(QStringLiteral("0.7.0")), QStringList{ QStringLiteral("module:electrical") });
-		dialog.setFilter(QStringLiteral("unknown"));	// ignored
-		TEST_COMPARE(dialog.filter(), QStringLiteral("module:electrical"));
+		// Two chips off at once: 0.7.1 keeps only Pneumatics.
+		TEST_ASSERT(UnitTest::Gui::click(ui));
+		TEST_ASSERT(UnitTest::Gui::click(fixes));
+		TEST_ASSERT(!ui->isChecked() && !fixes->isChecked() && chip->isChecked());
+		TEST_COMPARE(dialog.visibleTopics(QStringLiteral("0.7.1")), QStringList{ QStringLiteral("module:pneumatics") });
+		TEST_COMPARE(dialog.visibleEntryCount(), 14);
+		shot(&dialog, QStringLiteral("changelog-dialog-two-off.png"));
+		// The third: 0.7.1 shows nothing but stays in the list with its muted line.
+		TEST_ASSERT(UnitTest::Gui::click(pneumatics));
+		TEST_ASSERT(dialog.visibleTopics(QStringLiteral("0.7.1")).isEmpty());
+		TEST_COMPARE(dialog.visibleVersions(), versions);
+		QLabel* empty = emptyLineOf(QStringLiteral("0.7.1"));
+		TEST_ASSERT(empty && !empty->isHidden());
+		TEST_ASSERT(empty && empty->text() == QStringLiteral("No changes shown for this version"));
+		QLabel* emptyOld = emptyLineOf(QStringLiteral("0.7.0"));
+		TEST_ASSERT(emptyOld && emptyOld->isHidden());
+		TEST_COMPARE(dialog.visibleEntryCount(), 13);
+
+		// All: turns every chip on; when all are on, every chip off (the release notes stay, they have no topic).
+		TEST_ASSERT(UnitTest::Gui::click(all));
+		TEST_ASSERT(all->isChecked() && ui->isChecked() && fixes->isChecked() && pneumatics->isChecked());
+		TEST_COMPARE(dialog.visibleEntryCount(), 19);
+		TEST_ASSERT(empty && empty->isHidden());
+		TEST_ASSERT(UnitTest::Gui::click(all));
+		for (const QString& key : dialog.chipKeys())
+			TEST_ASSERT_M(!chipOf(key)->isChecked() && !dialog.isTopicShown(key), key.toStdString());
+		TEST_COMPARE(dialog.visibleEntryCount(), 0);
+		TEST_COMPARE(dialog.visibleVersions(), versions);
+		TEST_ASSERT(empty && !empty->isHidden() && emptyOld && !emptyOld->isHidden());
+		QLabel* none = dialog.findChild<QLabel*>(QStringLiteral("changelog.noMatch"));
+		TEST_ASSERT(none && none->isHidden());
+		TEST_ASSERT(UnitTest::Gui::click(chip));	// one chip on again
+		TEST_COMPARE(dialog.visibleEntryCount(), 5);
+		TEST_ASSERT(!all->isChecked());
+		TEST_ASSERT(UnitTest::Gui::click(all));
+		TEST_ASSERT(all->isChecked());
+		TEST_COMPARE(dialog.visibleEntryCount(), 19);
+		// Through the API; unknown keys are ignored.
+		dialog.setTopicShown(QStringLiteral("module:electrical"), false);
+		TEST_ASSERT(!chipOf(QStringLiteral("module:electrical"))->isChecked());
+		TEST_COMPARE(dialog.visibleEntryCount(), 17);
+		dialog.setTopicShown(QStringLiteral("unknown"), false);
+		TEST_ASSERT(!dialog.isTopicShown(QStringLiteral("unknown")));
+		dialog.setTopicShown(QStringLiteral("all"), true);
+		TEST_ASSERT(dialog.isTopicShown(QStringLiteral("all")));
 
 		// Search (in the UI language): every match is shown, collapsed or not.
-		dialog.setFilter(QStringLiteral("all"));
 		QLineEdit* search = dialog.findChild<QLineEdit*>(QStringLiteral("changelog.search"));
 		TEST_ASSERT(search != nullptr);
 		if (!search)
@@ -197,6 +266,13 @@ private:
 		TEST_ASSERT(dialog.visibleVersions().contains(QStringLiteral("0.7.1")) && dialog.visibleVersions().contains(QStringLiteral("0.7.0")));
 		TEST_ASSERT(!dialog.visibleVersions().contains(QStringLiteral("0.6.1")));
 		TEST_COMPARE(dialog.visibleTopics(QStringLiteral("0.7.0")), QStringList{ QStringLiteral("features") });
+		// The search together with an off chip: 0.7.0 has no other match and leaves the list.
+		TEST_ASSERT(UnitTest::Gui::click(chip));
+		TEST_COMPARE(dialog.visibleEntryCount(), 1);
+		TEST_COMPARE(dialog.visibleVersions(), QStringList{ QStringLiteral("0.7.1") });
+		TEST_ASSERT(none && none->isHidden());
+		TEST_ASSERT(UnitTest::Gui::click(chip));
+		TEST_COMPARE(dialog.visibleEntryCount(), 5);
 		// Details are searched too.
 		dialog.setSearchText(uiLanguage() == QLatin1String("de") ? QStringLiteral("separaten Gatter") : QStringLiteral("separate 3- and 4-input"));
 		TEST_COMPARE(dialog.visibleEntryCount(), 1);
@@ -207,7 +283,6 @@ private:
 		// Nothing matches: the quiet line.
 		dialog.setSearchText(QStringLiteral("zzzz-nothing"));
 		TEST_ASSERT(dialog.visibleVersions().isEmpty());
-		QLabel* none = dialog.findChild<QLabel*>(QStringLiteral("changelog.noMatch"));
 		TEST_ASSERT(none && !none->isHidden());
 		dialog.setSearchText(QString());
 		TEST_ASSERT(none && none->isHidden());
@@ -380,6 +455,9 @@ private:
 				themed.setReleases(releases());
 				TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(themed));
 				shot(&themed, QStringLiteral("changelog-dialog-%1.png").arg(look));
+				themed.setTopicShown(QStringLiteral("ui"), false);
+				themed.setTopicShown(QStringLiteral("bugfixes"), false);
+				shot(&themed, QStringLiteral("changelog-dialog-two-off-%1.png").arg(look));
 				themed.close();
 			}
 			AppSettingsStore::instance().setTheme(theme);

@@ -263,23 +263,32 @@ namespace CircuitSimulator
 			QString m_tag;
 		};
 
-		// A filter chip: icon, label, count, as a rounded pill; checked: bold on a soft background.
+		// A filter chip: icon, label, count, as a rounded pill. Checked (on): tinted with the topic colour (the "All" chip
+		// neutral), the label bold; unchecked (off): the plain background, muted label and grey icon.
 		class FilterChip : public QAbstractButton
 		{
 		public:
-			FilterChip(const QString& key, const QIcon& icon, const QString& label, int count, QWidget* parent)
+			FilterChip(const QString& key, const QString& iconPath, const QColor& color, const QString& label, int count, QWidget* parent)
 				: QAbstractButton(parent)
 				, m_key(key)
 				, m_label(label)
 				, m_count(count)
+				, m_neutral(key == QLatin1String("all"))
 			{
 				setObjectName(QStringLiteral("changelog.chip.") + key);
 				setCheckable(true);
-				setIcon(icon);
 				setText(label);
 				setCursor(Qt::PointingHandCursor);
 				setAttribute(Qt::WA_Hover);
 				setAccessibleName(QStringLiteral("%1 %2").arg(label).arg(count));
+				const QPalette& colors = palette();
+				const QColor text = colors.color(QPalette::Text);
+				const bool dark = colors.color(QPalette::Base).lightness() < 128;
+				m_ink = m_neutral ? text : (dark ? mix(color, text, 0.35) : color);
+				m_onIcon = ChangelogDialog::tintedIcon(iconPath, m_neutral ? color : m_ink);
+				m_offIcon = ChangelogDialog::tintedIcon(iconPath, mutedColor(colors));
+				m_fill = m_neutral ? softColor(colors) : withAlpha(color, dark ? 60 : 34);
+				m_border = m_neutral ? mix(text, colors.color(QPalette::Base), 0.62) : withAlpha(m_ink, 150);
 			}
 
 			const QString& key() const { return m_key; }
@@ -300,21 +309,22 @@ namespace CircuitSimulator
 				painter.setRenderHint(QPainter::Antialiasing);
 				const QPalette& colors = palette();
 				const QRectF pill = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-				painter.setPen(QPen(isChecked() ? mix(colors.color(QPalette::Text), colors.color(QPalette::Base), 0.62) : lineColor(colors), 1));
-				painter.setBrush(isChecked() || underMouse() ? softColor(colors) : colors.color(QPalette::Base));
+				const bool on = isChecked();
+				painter.setPen(QPen(on ? m_border : lineColor(colors), 1));
+				painter.setBrush(on ? m_fill : (underMouse() ? softColor(colors) : colors.color(QPalette::Base)));
 				painter.drawRoundedRect(pill, pill.height() / 2, pill.height() / 2);
 				int x = 7;
-				icon().paint(&painter, QRect(x, (height() - 14) / 2, 14, 14));
+				(on ? m_onIcon : m_offIcon).paint(&painter, QRect(x, (height() - 14) / 2, 14, 14));
 				x += 14 + 6;
-				const QFont labelFont = scaledFont(font(), 1.0, isChecked());
+				const QFont labelFont = scaledFont(font(), 1.0, on);
 				painter.setFont(labelFont);
-				painter.setPen(colors.color(QPalette::Text));
+				painter.setPen(on ? m_ink : mutedColor(colors));
 				const QFontMetrics metrics(labelFont);
 				const int baseline = (height() + metrics.ascent() - metrics.descent()) / 2;
 				painter.drawText(x, baseline, m_label);
 				x += metrics.horizontalAdvance(m_label) + 5;
 				painter.setFont(font());
-				painter.setPen(mutedColor(colors));
+				painter.setPen(on ? mix(m_ink, colors.color(QPalette::Base), 0.3) : mutedColor(colors));
 				painter.drawText(x, baseline, QString::number(m_count));
 			}
 
@@ -322,6 +332,12 @@ namespace CircuitSimulator
 			QString m_key;
 			QString m_label;
 			int m_count;
+			bool m_neutral;
+			QColor m_ink;
+			QColor m_fill;
+			QColor m_border;
+			QIcon m_onIcon;
+			QIcon m_offIcon;
 		};
 
 		// A version in the navigation: version bold, a second muted line; marked with the green bar.
@@ -436,6 +452,7 @@ namespace CircuitSimulator
 		QString date;
 		QString tag;
 		QLabel* notes = nullptr;
+		QLabel* empty = nullptr;	// "No changes shown for this version" while the chips hide all its entries
 		std::vector<std::unique_ptr<Group>> groups;
 	};
 
@@ -787,6 +804,15 @@ namespace CircuitSimulator
 				section->notes->setContentsMargins(0, 12, 0, 0);
 				sectionLayout->addWidget(section->notes);
 			}
+			else
+			{
+				section->empty = new QLabel(tr("No changes shown for this version"), section->widget);
+				section->empty->setObjectName(QStringLiteral("changelog.empty"));
+				section->empty->setContentsMargins(0, 12, 0, 0);
+				setTextColor(section->empty, mutedColor(palette()));
+				section->empty->hide();
+				sectionLayout->addWidget(section->empty);
+			}
 			for (const ChangelogEntry& entry : release.entries)
 			{
 				auto found = std::find_if(section->groups.begin(), section->groups.end(),
@@ -867,7 +893,9 @@ namespace CircuitSimulator
 		for (QWidget* chip : m_chips)
 			delete chip;
 		m_chips.clear();
-		QStringList keys{ QStringLiteral("all"), QStringLiteral("features"), QStringLiteral("ui") };
+		// Order: features, ui, the modules (first appearance), files, other topics (first appearance), bugfixes.
+		QStringList modules;
+		QStringList others;
 		QHash<QString, int> counts;
 		int total = 0;
 		for (const ReleaseChanges& release : m_releases)
@@ -875,22 +903,50 @@ namespace CircuitSimulator
 			{
 				++counts[entry.topic];
 				++total;
-				if (isModule(entry.topic) && !keys.contains(entry.topic))
-					keys << entry.topic;
+				static const QStringList fixed{ QStringLiteral("features"), QStringLiteral("ui"), QStringLiteral("files"), QStringLiteral("bugfixes") };
+				QStringList& list = isModule(entry.topic) ? modules : others;
+				if (!fixed.contains(entry.topic) && !list.contains(entry.topic))
+					list << entry.topic;
 			}
 		counts.insert(QStringLiteral("all"), total);
-		keys << QStringLiteral("bugfixes");
-		if (!keys.contains(m_filter))
-			m_filter = QStringLiteral("all");
+		QStringList keys{ QStringLiteral("all") };
+		const auto addPresent = [&keys, &counts](const QString& key) {
+			if (counts.contains(key))
+				keys << key;
+		};
+		addPresent(QStringLiteral("features"));
+		addPresent(QStringLiteral("ui"));
+		keys << modules;
+		addPresent(QStringLiteral("files"));
+		keys << others;
+		addPresent(QStringLiteral("bugfixes"));
+		QSet<QString> hidden;
+		for (const QString& key : std::as_const(m_hiddenTopics))
+			if (keys.contains(key))
+				hidden.insert(key);
+		m_hiddenTopics = hidden;
 		int position = 0;
 		for (const QString& key : keys)
 		{
 			const QString label = key == QLatin1String("all") ? tr("All") : chipTitle(key);
-			FilterChip* chip = new FilterChip(key, tintedIcon(topicIconPath(key), topicColor(key)), label, counts.value(key), m_chipRow->parentWidget());
-			chip->setChecked(key == m_filter);
-			connect(chip, &QAbstractButton::clicked, this, [this, key]() { setFilter(key); });
+			FilterChip* chip = new FilterChip(key, topicIconPath(key), topicColor(key), label, counts.value(key), m_chipRow->parentWidget());
+			if (key == QLatin1String("all"))
+				connect(chip, &QAbstractButton::clicked, this, [this]() { setTopicShown(QStringLiteral("all"), !isTopicShown(QStringLiteral("all"))); });
+			else
+				connect(chip, &QAbstractButton::clicked, this, [this, key](bool checked) { setTopicShown(key, checked); });
 			m_chipRow->insertWidget(position++, chip);
 			m_chips.push_back(chip);
+		}
+		updateChips();
+	}
+
+	void ChangelogDialog::updateChips()
+	{
+		const bool all = m_hiddenTopics.isEmpty();
+		for (QWidget* widget : m_chips)
+		{
+			FilterChip* chip = static_cast<FilterChip*>(widget);
+			chip->setChecked(chip->key() == QLatin1String("all") ? all : !m_hiddenTopics.contains(chip->key()));
 		}
 	}
 
@@ -920,15 +976,34 @@ namespace CircuitSimulator
 			static_cast<NavItem*>(m_navItems.front())->setMarked(true);
 	}
 
-	void ChangelogDialog::setFilter(const QString& key)
+	void ChangelogDialog::setTopicShown(const QString& key, bool shown)
 	{
-		const auto found = std::find_if(m_chips.begin(), m_chips.end(), [&key](QWidget* chip) { return static_cast<FilterChip*>(chip)->key() == key; });
-		if (found == m_chips.end())
-			return;
-		m_filter = key;
-		for (QWidget* chip : m_chips)
-			static_cast<FilterChip*>(chip)->setChecked(static_cast<FilterChip*>(chip)->key() == key);
+		if (key == QLatin1String("all"))
+		{
+			m_hiddenTopics.clear();
+			if (!shown)
+				for (const QString& chip : chipKeys())
+					if (chip != QLatin1String("all"))
+						m_hiddenTopics.insert(chip);
+		}
+		else
+		{
+			if (!chipKeys().contains(key))
+				return;
+			if (shown)
+				m_hiddenTopics.remove(key);
+			else
+				m_hiddenTopics.insert(key);
+		}
+		updateChips();
 		applyFilter();
+	}
+
+	bool ChangelogDialog::isTopicShown(const QString& key) const
+	{
+		if (key == QLatin1String("all"))
+			return m_hiddenTopics.isEmpty();
+		return chipKeys().contains(key) && !m_hiddenTopics.contains(key);
 	}
 
 	void ChangelogDialog::setSearchText(const QString& text)
@@ -941,14 +1016,13 @@ namespace CircuitSimulator
 	void ChangelogDialog::applyFilter()
 	{
 		const QString search = m_search.trimmed().toLower();
-		const bool all = m_filter == QLatin1String("all");
 		bool anyShown = false;
 		for (Section* section : m_sections)
 		{
 			int shown = 0;
 			for (const std::unique_ptr<Group>& group : section->groups)
 			{
-				const bool topic = all || group->topic == m_filter;
+				const bool topic = !m_hiddenTopics.contains(group->topic);
 				std::vector<QWidget*> matches;
 				if (topic)
 					for (QWidget* row : group->rows)
@@ -969,15 +1043,20 @@ namespace CircuitSimulator
 				group->widget->setVisible(matching > 0);
 				shown += matching;
 			}
+			// Release notes have no topic: only the search filters them.
 			if (section->notes)
 			{
-				const bool visible = all && (search.isEmpty() || section->notes->text().toLower().contains(search));
+				const bool visible = search.isEmpty() || section->notes->text().toLower().contains(search);
+				section->notes->setVisible(visible);
 				shown += visible ? 1 : 0;
 			}
-			section->widget->setVisible(shown > 0);
+			// Without a search a version stays in the list; when the chips hide all its entries it says so.
+			if (section->empty)
+				section->empty->setVisible(shown == 0 && search.isEmpty());
+			section->widget->setVisible(shown > 0 || search.isEmpty());
 			anyShown = anyShown || shown > 0;
 		}
-		m_noMatch->setVisible(!m_sections.empty() && !anyShown);
+		m_noMatch->setVisible(!m_sections.empty() && !anyShown && !search.isEmpty());
 		QTimer::singleShot(0, this, [this]() { updatePinnedHeader(); });
 	}
 
