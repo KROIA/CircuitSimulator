@@ -1,9 +1,10 @@
 // @file TST_updateNotice.h
 // @brief The update check in the window (T-223, T-237): with a fake fetcher (no network) the update button
 // "updateButton" in the ribbon's top right corner is hidden at the start and shows, with the tooltip "Version 0.6.0
-// available (installed 0.5.1). Click to download and install.", once a check finds a newer version; it stays hidden
-// for the same or an older version and for a failed check. The portable click opens the release page and downloads
-// nothing; the installed click downloads through the fake fetcher (the tooltip and icon follow the progress), verifies
+// available (installed 0.5.1). Click for the options.", once a check finds a newer version; it stays hidden
+// for the same or an older version and for a failed check. A click only opens the button's menu (T-241) and downloads
+// nothing; its "Download and install" (clickInstall) opens the release page when portable and downloads nothing, and
+// when installed downloads through the fake fetcher (the tooltip and icon follow the progress), verifies
 // the checksum and calls the injected launcher with the installer and /SILENT /CLOSEAPPLICATIONS /RELAUNCH (no process
 // starts; the window's close is refused, so the test app does not quit). The window starts no check by itself.
 // Settings, group Updates: the checkbox turns the check at start off (saved), Check now looks at once and shows the
@@ -29,6 +30,7 @@
 #include <QFile>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStatusBar>
@@ -170,6 +172,26 @@ namespace UpdateNoticeTestHelpers
 		return window.findChild<QToolButton*>(QStringLiteral("updateButton"));
 	}
 
+	// T-241: a click on the button opens its menu (nothing more); its entry "update.install" takes the update. False
+	// when the menu does not open or the entry is disabled.
+	inline bool clickInstall(UpdateNotice& updates, QToolButton* button)
+	{
+		if (!button || !UnitTest::Gui::click(button))
+			return false;
+		QMenu* menu = updates.menu();
+		if (!menu || !menu->isVisible())
+			return false;
+		QAction* install = nullptr;
+		for (QAction* entry : menu->actions())
+			if (entry->objectName() == QLatin1String("update.install"))
+				install = entry;
+		menu->hide();
+		if (!install || !install->isEnabled())
+			return false;
+		install->trigger();
+		return true;
+	}
+
 	inline void saveShot(QWidget* widget, const QString& name)
 	{
 		const QString folder = qEnvironmentVariable("CS_UPDATE_SCREENSHOTS");
@@ -221,7 +243,7 @@ private:
 		window.updates().checkAtStart();
 		TEST_COMPARE(fake->jsonRequests.size(), qsizetype(1));
 		TEST_ASSERT(button->isVisible());
-		TEST_COMPARE(button->toolTip(), QStringLiteral("Version 0.6.0 available (installed 0.5.1). Click to download and install."));
+		TEST_COMPARE(button->toolTip(), QStringLiteral("Version 0.6.0 available (installed 0.5.1). Click for the options."));
 		TEST_COMPARE(button->toolButtonStyle(), Qt::ToolButtonIconOnly);
 		TEST_ASSERT(!button->icon().isNull());
 		// Right of the tabs, inside the window (the tab widget lays its corner out on the next event loop pass).
@@ -248,16 +270,28 @@ private:
 			QCoreApplication::processEvents();
 		}
 
-		// Portable: its own tooltip; the click opens the release page, nothing is downloaded, no dialog.
+		// T-241: the click only opens the menu, below the button; nothing is downloaded.
+		TEST_ASSERT(UnitTest::Gui::click(button));
+		QMenu* menu = window.updates().menu();
+		TEST_ASSERT(menu && menu->isVisible());
+		if (menu)
+		{
+			TEST_ASSERT(menu->pos().y() >= button->mapToGlobal(QPoint(0, button->height())).y() - 1);
+			menu->hide();
+		}
+		TEST_ASSERT(fake->downloads.isEmpty());
+		TEST_ASSERT(QApplication::activeModalWidget() == nullptr);
+
+		// Portable: the same tooltip; Download and install opens the release page, nothing is downloaded, no dialog.
 		window.updates().checker().setPortable(true);
 		window.updates().checkNow();
-		TEST_COMPARE(button->toolTip(), QStringLiteral("Version 0.6.0 available (installed 0.5.1). Click to open the release page."));
+		TEST_COMPARE(button->toolTip(), QStringLiteral("Version 0.6.0 available (installed 0.5.1). Click for the options."));
 		QStringList opened;
 		window.updates().setUrlOpener([&opened](const QUrl& url) {
 			opened << url.toString();
 			return true;
 		});
-		TEST_ASSERT(UnitTest::Gui::click(button));
+		TEST_ASSERT(clickInstall(window.updates(), button));
 		TEST_COMPARE(opened, QStringList{ QStringLiteral("https://github.com/KROIA/CircuitSimulator/releases/tag/v0.6.0") });
 		TEST_ASSERT(fake->downloads.isEmpty());
 		TEST_ASSERT(QApplication::activeModalWidget() == nullptr);
@@ -344,7 +378,7 @@ private:
 
 		updates.checkAtStart();
 		TEST_ASSERT(button->isVisible());
-		TEST_ASSERT(UnitTest::Gui::click(button));	// a clean window: no save prompt
+		TEST_ASSERT(clickInstall(updates, button));	// a clean window: no save prompt
 
 		// The checksum first, then the installer.
 		const QByteArray installer = QByteArray("fake installer of 0.6.0 ").repeated(64);
@@ -353,6 +387,18 @@ private:
 		TEST_COMPARE(fake->downloads.size(), qsizetype(1));
 		TEST_ASSERT(fake->downloads.value(0).endsWith(QStringLiteral("CircuitSim-Setup-0.6.0.exe.sha256")));
 		TEST_COMPARE(button->toolTip(), QStringLiteral("Downloading version 0.6.0..."));
+		// While it downloads the menu still opens, its Download and install disabled.
+		{
+			QMenu* menu = updates.showMenu(button->mapToGlobal(button->rect().bottomLeft()));
+			TEST_ASSERT(menu && menu->isVisible());
+			if (menu)
+			{
+				for (QAction* entry : menu->actions())
+					if (entry->objectName() == QLatin1String("update.install"))
+						TEST_ASSERT(!entry->isEnabled());
+				menu->hide();
+			}
+		}
 		TEST_ASSERT(fake->finishDownload(checksum));
 		TEST_COMPARE(fake->downloads.size(), qsizetype(2));
 		TEST_ASSERT(fake->downloads.value(1).endsWith(setupName));
@@ -374,7 +420,7 @@ private:
 		TEST_COMPARE(arguments, UpdateNotice::installerArguments());
 		TEST_ASSERT_M(refuser.closes >= 1, "the window tried to close for the installer");
 		TEST_ASSERT(UnitTest::Gui::waitFor([]() { return QApplication::activeModalWidget() == nullptr; }, 5000));
-		TEST_COMPARE(button->toolTip(), QStringLiteral("Version 0.6.0 available (installed 0.5.1). Click to download and install."));
+		TEST_COMPARE(button->toolTip(), QStringLiteral("Version 0.6.0 available (installed 0.5.1). Click for the options."));
 		window.removeEventFilter(&refuser);
 		updates.setLauncher({});
 		QFile::remove(QDir::fromNativeSeparators(program));
@@ -472,7 +518,7 @@ private:
 		if (!button)
 			return;
 		const auto update = [&]() {
-			if (!UnitTest::Gui::click(button))
+			if (!clickInstall(window.updates(), button))
 				return false;
 			return fake->finishDownload(fakeChecksum()) && fake->finishDownload(fakeInstaller());
 		};
@@ -540,14 +586,14 @@ private:
 		TEST_ASSERT(edit(window));
 		bool seen = false;
 		answer("fileWorkflow.savePrompt", QMessageBox::Cancel, seen);
-		TEST_ASSERT(UnitTest::Gui::click(button));
+		TEST_ASSERT(clickInstall(updates, button));
 		TEST_ASSERT(seen);
 		TEST_ASSERT(fake->downloads.isEmpty());
 		TEST_ASSERT(store.updateReopenProject().isEmpty());
 		TEST_ASSERT(window.files().save());	// clean again
 
 		// The download cancelled with the Cancel button of its progress dialog.
-		TEST_ASSERT(UnitTest::Gui::click(button));
+		TEST_ASSERT(clickInstall(updates, button));
 		QWidget* progress = UnitTest::Gui::find<QWidget>(QStringLiteral("dialog.updateDownload"));
 		QPushButton* cancel = progress ? progress->findChild<QPushButton*>() : nullptr;
 		TEST_ASSERT(cancel != nullptr);
@@ -557,7 +603,7 @@ private:
 		TEST_ASSERT(store.updateReopenProject().isEmpty());
 
 		// A failed download (the message box is answered).
-		TEST_ASSERT(UnitTest::Gui::click(button));
+		TEST_ASSERT(clickInstall(updates, button));
 		TEST_ASSERT(!fake->pending.empty());
 		answer("dialog.updateFailed", QMessageBox::Ok, seen);
 		if (!fake->pending.empty())
@@ -571,7 +617,7 @@ private:
 
 		// A refused checksum.
 		answer("dialog.updateFailed", QMessageBox::Ok, seen);
-		TEST_ASSERT(UnitTest::Gui::click(button));
+		TEST_ASSERT(clickInstall(updates, button));
 		TEST_ASSERT(fake->finishDownload(fakeChecksum()));
 		TEST_ASSERT(fake->finishDownload(QByteArray("another installer")));
 		TEST_ASSERT(seen);
@@ -581,7 +627,7 @@ private:
 		// A launch that fails clears the key it wrote.
 		launchResult = false;
 		answer("dialog.updateFailed", QMessageBox::Ok, seen);
-		TEST_ASSERT(UnitTest::Gui::click(button));
+		TEST_ASSERT(clickInstall(updates, button));
 		TEST_ASSERT(fake->finishDownload(fakeChecksum()));
 		TEST_ASSERT(fake->finishDownload(fakeInstaller()));
 		TEST_COMPARE(launches, 1);

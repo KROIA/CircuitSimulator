@@ -5772,11 +5772,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Version %1 available (installed %2). Click to open the release page.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Version %1 available (installed %2). Click to download and install.</source>
+        <source>Version %1 available (installed %2). Click for the options.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

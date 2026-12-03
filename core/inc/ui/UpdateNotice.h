@@ -7,6 +7,7 @@
 #include "CircuitSimulator_base.h"
 #include "file/UpdateChecker.h"
 #include <QIcon>
+#include <QMenu>
 #include <QObject>
 #include <QPointer>
 #include <QStringList>
@@ -55,9 +56,10 @@ namespace CircuitSimulator
 	// Button (T-237): the icon button "updateButton" in the top right corner of the ribbon's tab widget (its corner
 	// widget, right of the tabs), hidden until a check found a newer version, then shown highlighted: a green round
 	// download icon (icon()) on a green tinted frame, the same in the light and the dark theme. Tooltip: "Version X
-	// available (installed Y). Click to download and install." (portable: "... Click to open the release page."). While
-	// the installer downloads, the icon draws the progress as a ring (icon(percent)) and the tooltip gives the percent.
-	// A check that finds no newer version hides it again; a failed check changes nothing. Its click (takeUpdate):
+	// available (installed Y). Click for the options." While the installer downloads, the icon draws the progress as a
+	// ring (icon(percent)) and the tooltip gives the percent. A check that finds no newer version hides it again; a
+	// failed check changes nothing. A click (left or right, T-241) only opens the menu (see "Context menu" below); the
+	// update starts from its entry "Download and install" (takeUpdate):
 	// - portable (AppFolders::isPortable): opens the release page (UpdateRelease::htmlUrl) in the browser;
 	// - installed: the save prompt of closing the window (FileWorkflow::maySave; Cancel stops here), then the
 	//   download into downloadFolder() with the window-modal progress dialog "dialog.updateDownload" (its Cancel stops
@@ -71,8 +73,10 @@ namespace CircuitSimulator
 	//   updateState/reopenProject (AppSettingsStore, saved at once); a launch that fails clears it again. Cancel, a
 	//   refused or a failed download write nothing. The next start calls reopenAtStart() once.
 	// A failed check shows nothing (one log line, UpdateChecker).
-	// Context menu (T-239): a right-click on the button opens createContextMenu(): "What's new in X..."
-	// ("update.whatsNew", showChangelog), "Download and install X" ("update.install", takeUpdate, as the left click) and
+	// Context menu (T-239, T-241): a left-click (below the button, like a drop-down) or a right-click (at the mouse) on
+	// the button opens a fresh createContextMenu() through showMenu(), so its states and texts are current: "What's new
+	// in X..." ("update.whatsNew", showChangelog), "Download and install X" ("update.install", takeUpdate; disabled
+	// while a download runs) and
 	// "Open the release page" ("update.releasePage", the release's html_url). Every entry is disabled while no update is
 	// known (the button is hidden then anyway). showChangelog() opens the non-modal ChangelogDialog "dialog.changelog"
 	// (one at a time; a second call raises it): its data comes from UpdateChangelogLoader through the checker's fetcher,
@@ -96,8 +100,13 @@ namespace CircuitSimulator
 		void checkAtStart();
 		// Settings' "Check now" (`repository` empty: the saved one).
 		void checkNow(const QString& repository = QString());
-		// The click on the notice (see above); nothing while no update is available.
+		// "Download and install" (see above); nothing while no update is available.
 		void takeUpdate();
+		// T-241: opens a new menu of the button at `globalPosition` (the one shown before goes); the button's clicks
+		// call it.
+		QMenu* showMenu(const QPoint& globalPosition);
+		// The menu last opened by showMenu (it stays until the next one; null before).
+		QMenu* menu() const { return m_menu; }
 		// T-239: the button's context menu (see above); the caller owns it.
 		QMenu* createContextMenu(QWidget* parent);
 		// T-239: opens (or raises) the "What's new" dialog; null while no update is known.
@@ -145,6 +154,7 @@ namespace CircuitSimulator
 		QPointer<QProgressDialog> m_progress;
 		UpdateChangelogLoader* m_changelog = nullptr;
 		QPointer<ChangelogDialog> m_changelogDialog;
+		QPointer<QMenu> m_menu;
 		Launcher m_launcher;
 		UrlOpener m_urlOpener;
 	};

@@ -358,6 +358,22 @@ private:
 
 		updates.checkAtStart();
 		TEST_ASSERT(button && button->isVisible());
+		// T-241: the click opens the same menu (a new one each time) and starts nothing.
+		if (button)
+		{
+			TEST_ASSERT(UnitTest::Gui::click(button));
+			QMenu* shown = updates.menu();
+			TEST_ASSERT(shown && shown->isVisible());
+			if (shown)
+			{
+				TEST_COMPARE(shown->actions().size(), qsizetype(4));
+				TEST_ASSERT(action(*shown, "update.install") && action(*shown, "update.install")->isEnabled());
+				shown->hide();
+			}
+			TEST_ASSERT(fake->downloads.isEmpty());
+			TEST_ASSERT(opened.isEmpty());
+			TEST_ASSERT(QApplication::activeModalWidget() == nullptr);
+		}
 		std::unique_ptr<QMenu> menu(updates.createContextMenu(&window));
 		QAction* whatsNew = action(*menu, "update.whatsNew");
 		QAction* install = action(*menu, "update.install");
@@ -388,7 +404,7 @@ private:
 		TEST_COMPARE(fake->jsonRequests.size(), requests);
 		TEST_ASSERT(QApplication::activeModalWidget() == nullptr);
 
-		// Its install button: the same as the button's click (portable: the release page), the dialog closes.
+		// Its install button: the same as the menu's Download and install (portable: the release page), the dialog closes.
 		updates.checker().setPortable(true);
 		QPointer<ChangelogDialog> watched(dialog);
 		QPushButton* installButton = dialog->findChild<QPushButton*>(QStringLiteral("changelog.install"));

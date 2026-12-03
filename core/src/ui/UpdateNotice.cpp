@@ -234,14 +234,11 @@ namespace CircuitSimulator
 											   "QToolButton#updateButton:pressed { background-color: rgba(46, 160, 67, 140); }"));
 		ribbonTabs.setCornerWidget(m_button, Qt::TopRightCorner);
 		m_button->hide();
-		connect(m_button, &QToolButton::clicked, this, &UpdateNotice::takeUpdate);
-		// T-239: right-click: What's new, Download and install, the release page.
+		// T-239, T-241: a click opens the menu (What's new, Download and install, the release page) below the button, a
+		// right-click at the mouse; nothing downloads without the menu's entry.
+		connect(m_button, &QToolButton::clicked, this, [this]() { showMenu(m_button->mapToGlobal(m_button->rect().bottomLeft())); });
 		m_button->setContextMenuPolicy(Qt::CustomContextMenu);
-		connect(m_button, &QToolButton::customContextMenuRequested, this, [this](const QPoint& position) {
-			QMenu* menu = createContextMenu(m_button);
-			menu->setAttribute(Qt::WA_DeleteOnClose);
-			menu->popup(m_button->mapToGlobal(position));
-		});
+		connect(m_button, &QToolButton::customContextMenuRequested, this, [this](const QPoint& position) { showMenu(m_button->mapToGlobal(position)); });
 		connect(m_changelog, &UpdateChangelogLoader::finished, this, &UpdateNotice::fillChangelog);
 
 		connect(m_checker, &UpdateChecker::updateAvailable, this, &UpdateNotice::showAvailable);
@@ -298,8 +295,7 @@ namespace CircuitSimulator
 		const QString version = m_checker->available() ? m_checker->available()->version : QString();
 		const QString installed = m_checker->currentVersion();
 		m_button->setText(tr("Version %1 available").arg(version));	// for screen readers; the button shows its icon only
-		m_button->setToolTip(m_checker->isPortable() ? tr("Version %1 available (installed %2). Click to open the release page.").arg(version, installed)
-													 : tr("Version %1 available (installed %2). Click to download and install.").arg(version, installed));
+		m_button->setToolTip(tr("Version %1 available (installed %2). Click for the options.").arg(version, installed));
 	}
 
 	void UpdateNotice::showProgress(qint64 received, qint64 total)
@@ -356,6 +352,16 @@ namespace CircuitSimulator
 			m_urlOpener(url);
 		else
 			QDesktopServices::openUrl(url);
+	}
+
+	QMenu* UpdateNotice::showMenu(const QPoint& globalPosition)
+	{
+		// The menu before goes later: an entry chosen in it may still be running (a modal prompt or download).
+		if (m_menu)
+			m_menu->deleteLater();
+		m_menu = createContextMenu(m_button);
+		m_menu->popup(globalPosition);
+		return m_menu;
 	}
 
 	QMenu* UpdateNotice::createContextMenu(QWidget* parent)

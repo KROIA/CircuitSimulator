@@ -5772,12 +5772,8 @@
         <translation>Aktualisierung verfügbar</translation>
     </message>
     <message>
-        <source>Version %1 available (installed %2). Click to open the release page.</source>
-        <translation>Version %1 verfügbar (installiert: %2). Klicken öffnet die Release-Seite.</translation>
-    </message>
-    <message>
-        <source>Version %1 available (installed %2). Click to download and install.</source>
-        <translation>Version %1 verfügbar (installiert: %2). Klicken lädt sie herunter und installiert sie.</translation>
+        <source>Version %1 available (installed %2). Click for the options.</source>
+        <translation>Version %1 verfügbar (installiert: %2). Klicken zeigt die Optionen.</translation>
     </message>
     <message>
         <source>Downloading version %1...</source>

@@ -6,8 +6,8 @@
       "topic": "features",
       "kind": "new",
       "text": {
-        "en": "Updates: a green download button at the top right, next to the ribbon tabs, shows a new version; one click downloads, installs and starts the new version",
-        "de": "Updates: Eine grüne Download-Schaltfläche oben rechts neben den Ribbon-Reitern zeigt eine neue Version; ein Klick lädt sie herunter, installiert sie und startet die neue Version"
+        "en": "Updates: a green download button at the top right, next to the ribbon tabs, shows a new version; a click on it shows the options: what's new, download and install (CircuitSim restarts in the new version) or the release page",
+        "de": "Updates: Eine grüne Download-Schaltfläche oben rechts neben den Ribbon-Reitern zeigt eine neue Version; ein Klick darauf zeigt die Optionen: Neuerungen, Herunterladen und installieren (CircuitSim startet danach in der neuen Version) oder die Release-Seite"
       },
       "details": {
         "en": "Its tooltip names the new and the installed version, and it shows the download progress.",
@@ -82,8 +82,8 @@
       "topic": "ui",
       "kind": "new",
       "text": {
-        "en": "Right-click the update button to see what's new before you install it",
-        "de": "Rechtsklick auf die Update-Schaltfläche zeigt die Neuerungen vor der Installation"
+        "en": "Click the update button and choose What's new to see the changes before you install them",
+        "de": "Klick auf die Update-Schaltfläche und \"Neuerungen\" zeigt die Änderungen vor der Installation"
       }
     },
     {
