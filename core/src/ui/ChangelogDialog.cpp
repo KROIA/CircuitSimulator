@@ -13,7 +13,11 @@
 #include <QLocale>
 #include <QPainter>
 #include <QPainterPath>
+#include <QGuiApplication>
+#include <QProgressBar>
 #include <QPushButton>
+#include <QScreen>
+#include <QStackedWidget>
 #include <QResizeEvent>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -106,6 +110,100 @@ namespace CircuitSimulator
 			panel->setPalette(palette);
 			return panel;
 		}
+
+		// Lays out its widgets left to right in rows that wrap at its width (the filter chips, T-242: they no longer
+		// widen the window).
+		class FlowLayout : public QLayout
+		{
+		public:
+			FlowLayout(QWidget* parent, int gap)
+				: QLayout(parent)
+				, m_gap(gap)
+			{
+				setContentsMargins(0, 0, 0, 0);
+			}
+			~FlowLayout() override
+			{
+				while (QLayoutItem* item = takeAt(0))
+					delete item;
+			}
+
+			void addItem(QLayoutItem* item) override { m_items.push_back(item); }
+			int count() const override { return int(m_items.size()); }
+			QLayoutItem* itemAt(int index) const override { return index >= 0 && index < count() ? m_items[std::size_t(index)] : nullptr; }
+			QLayoutItem* takeAt(int index) override
+			{
+				if (index < 0 || index >= count())
+					return nullptr;
+				QLayoutItem* item = m_items[std::size_t(index)];
+				m_items.erase(m_items.begin() + index);
+				return item;
+			}
+			Qt::Orientations expandingDirections() const override { return {}; }
+			bool hasHeightForWidth() const override { return true; }
+			int heightForWidth(int available) const override { return arrange(QRect(0, 0, available, 0), false); }
+			void setGeometry(const QRect& area) override
+			{
+				QLayout::setGeometry(area);
+				arrange(area, true);
+			}
+			// One row.
+			QSize sizeHint() const override
+			{
+				int rowWidth = 0;
+				int rowHeight = 0;
+				for (QLayoutItem* item : m_items)
+				{
+					if (item->isEmpty())
+						continue;
+					rowWidth += (rowWidth > 0 ? m_gap : 0) + item->sizeHint().width();
+					rowHeight = std::max(rowHeight, item->sizeHint().height());
+				}
+				const QMargins margins = contentsMargins();
+				return QSize(rowWidth + margins.left() + margins.right(), rowHeight + margins.top() + margins.bottom());
+			}
+			// The widest widget.
+			QSize minimumSize() const override
+			{
+				QSize widest;
+				for (QLayoutItem* item : m_items)
+					if (!item->isEmpty())
+						widest = widest.expandedTo(item->sizeHint());
+				const QMargins margins = contentsMargins();
+				return widest + QSize(margins.left() + margins.right(), margins.top() + margins.bottom());
+			}
+
+		private:
+			// The height the rows take in `area`'s width; `apply` places the widgets.
+			int arrange(const QRect& area, bool apply) const
+			{
+				const QMargins margins = contentsMargins();
+				const QRect inner = area.marginsRemoved(margins);
+				int x = inner.x();
+				int y = inner.y();
+				int rowHeight = 0;
+				for (QLayoutItem* item : m_items)
+				{
+					if (item->isEmpty())
+						continue;
+					const QSize hint = item->sizeHint();
+					if (x > inner.x() && x + hint.width() > inner.x() + inner.width())
+					{
+						x = inner.x();
+						y += rowHeight + m_gap;
+						rowHeight = 0;
+					}
+					if (apply)
+						item->setGeometry(QRect(QPoint(x, y), hint));
+					x += hint.width() + m_gap;
+					rowHeight = std::max(rowHeight, hint.height());
+				}
+				return y + rowHeight - area.y() + margins.bottom();
+			}
+
+			std::vector<QLayoutItem*> m_items;
+			int m_gap;
+		};
 
 		// An icon on a tinted rounded box (the topic icon, the kind badge, the header's download icon).
 		class IconBox : public QWidget
@@ -580,7 +678,17 @@ namespace CircuitSimulator
 	{
 		setObjectName("dialog.changelog");
 		setWindowTitle(tr("What's new — Circuit Simulator"));
-		resize(760, 640);
+		// T-242: the final size from the start, the mockup's 980 x 680, at most 85 % of the available area of the screen
+		// the main window is on; QDialog centres it over its parent when it shows. Loading the data never changes it
+		// (the chips wrap, the list scrolls); the user may resize it.
+		const QScreen* screen = parent ? parent->screen() : QGuiApplication::primaryScreen();
+		QSize initial(980, 680);
+		if (screen)
+		{
+			const QSize available = screen->availableGeometry().size();
+			initial = initial.boundedTo(QSize(int(available.width() * 0.85), int(available.height() * 0.85)));
+		}
+		resize(initial);
 		const QPalette& colors = palette();
 		const QColor base = colors.color(QPalette::Base);
 		const QColor side = mix(base, colors.color(QPalette::Text), 0.02);
@@ -615,12 +723,47 @@ namespace CircuitSimulator
 		layout->addWidget(head);
 		layout->addWidget(separator(this, false));
 
-		// Filter chips and search.
-		QWidget* filters = filledPanel(this, base);
-		m_chipRow = new QHBoxLayout(filters);
-		m_chipRow->setContentsMargins(20, 10, 20, 10);
-		m_chipRow->setSpacing(6);
-		m_chipRow->addStretch(1);
+		// T-242: two pages between header and footer: the centred loading (or failed) page and the list page.
+		m_pages = new QStackedWidget(this);
+		m_pages->setObjectName(QStringLiteral("changelog.pages"));
+		QWidget* waiting = filledPanel(m_pages, base);
+		waiting->setObjectName(QStringLiteral("changelog.loadingPage"));
+		QVBoxLayout* waitingLayout = new QVBoxLayout(waiting);
+		waitingLayout->setContentsMargins(40, 20, 40, 20);
+		waitingLayout->setSpacing(12);
+		waitingLayout->addStretch(1);
+		m_status = new QLabel(waiting);
+		m_status->setObjectName(QStringLiteral("changelog.status"));
+		m_status->setWordWrap(true);
+		m_status->setAlignment(Qt::AlignCenter);
+		m_status->setMaximumWidth(520);
+		setTextColor(m_status, mutedColor(colors));
+		waitingLayout->addWidget(m_status, 0, Qt::AlignHCenter);
+		m_loadingBar = new QProgressBar(waiting);
+		m_loadingBar->setObjectName(QStringLiteral("changelog.loadingBar"));
+		m_loadingBar->setRange(0, 0);	// busy
+		m_loadingBar->setTextVisible(false);
+		m_loadingBar->setFixedWidth(240);
+		waitingLayout->addWidget(m_loadingBar, 0, Qt::AlignHCenter);
+		waitingLayout->addStretch(1);
+		m_pages->addWidget(waiting);
+		QWidget* listPage = new QWidget(m_pages);
+		listPage->setObjectName(QStringLiteral("changelog.listPage"));
+		QVBoxLayout* listLayout = new QVBoxLayout(listPage);
+		listLayout->setContentsMargins(0, 0, 0, 0);
+		listLayout->setSpacing(0);
+		m_pages->addWidget(listPage);
+		layout->addWidget(m_pages, 1);
+
+		// Filter chips (rows that wrap) and search.
+		QWidget* filters = filledPanel(listPage, base);
+		QHBoxLayout* filterRow = new QHBoxLayout(filters);
+		filterRow->setContentsMargins(20, 10, 20, 10);
+		filterRow->setSpacing(12);
+		QWidget* chips = new QWidget(filters);
+		chips->setObjectName(QStringLiteral("changelog.chips"));
+		m_chipRow = new FlowLayout(chips, 6);
+		filterRow->addWidget(chips, 1);
 		m_searchBox = new QLineEdit(filters);
 		m_searchBox->setObjectName(QStringLiteral("changelog.search"));
 		m_searchBox->setPlaceholderText(tr("Search changes"));
@@ -631,15 +774,15 @@ namespace CircuitSimulator
 			m_search = text;
 			applyFilter();
 		});
-		m_chipRow->addWidget(m_searchBox);
-		layout->addWidget(filters);
-		layout->addWidget(separator(this, false));
+		filterRow->addWidget(m_searchBox, 0, Qt::AlignTop);
+		listLayout->addWidget(filters);
+		listLayout->addWidget(separator(listPage, false));
 
 		// Navigation and list.
 		QHBoxLayout* body = new QHBoxLayout();
 		body->setContentsMargins(0, 0, 0, 0);
 		body->setSpacing(0);
-		QWidget* nav = filledPanel(this, side);
+		QWidget* nav = filledPanel(listPage, side);
 		nav->setObjectName(QStringLiteral("changelog.versions"));
 		nav->setFixedWidth(150);
 		m_navigation = new QVBoxLayout(nav);
@@ -647,9 +790,9 @@ namespace CircuitSimulator
 		m_navigation->setSpacing(0);
 		m_navigation->addStretch(1);
 		body->addWidget(nav);
-		body->addWidget(separator(this, true));
+		body->addWidget(separator(listPage, true));
 
-		m_scroll = new QScrollArea(this);
+		m_scroll = new QScrollArea(listPage);
 		m_scroll->setObjectName(QStringLiteral("changelog.list"));
 		m_scroll->setFrameShape(QFrame::NoFrame);
 		m_scroll->setWidgetResizable(true);
@@ -658,12 +801,6 @@ namespace CircuitSimulator
 		m_contentLayout = new QVBoxLayout(m_content);
 		m_contentLayout->setContentsMargins(kSideMargin, 0, kSideMargin, 20);
 		m_contentLayout->setSpacing(0);
-		m_status = new QLabel(m_content);
-		m_status->setObjectName(QStringLiteral("changelog.status"));
-		m_status->setWordWrap(true);
-		m_status->setContentsMargins(0, 16, 0, 0);
-		setTextColor(m_status, mutedColor(colors));
-		m_contentLayout->addWidget(m_status);
 		m_noMatch = new QLabel(tr("No change matches the filter."), m_content);
 		m_noMatch->setObjectName(QStringLiteral("changelog.noMatch"));
 		m_noMatch->setContentsMargins(0, 16, 0, 0);
@@ -685,7 +822,7 @@ namespace CircuitSimulator
 		connect(m_scroll->verticalScrollBar(), &QScrollBar::valueChanged, this, [this]() { updatePinnedHeader(); });
 		connect(m_scroll->verticalScrollBar(), &QScrollBar::rangeChanged, this, [this]() { updatePinnedHeader(); });
 		body->addWidget(m_scroll, 1);
-		layout->addLayout(body, 1);
+		listLayout->addLayout(body, 1);
 		layout->addWidget(separator(this, false));
 
 		// Footer: legend, Close, Download and install.
@@ -735,17 +872,19 @@ namespace CircuitSimulator
 			delete section;
 	}
 
-	void ChangelogDialog::setStatus(const QString& text)
+	void ChangelogDialog::setStatus(const QString& text, bool busy)
 	{
 		m_status->setText(text);
 		m_status->setVisible(!text.isEmpty());
+		m_loadingBar->setVisible(busy);
+		m_pages->setCurrentIndex(text.isEmpty() ? 1 : 0);
 	}
 
 	void ChangelogDialog::showLoading()
 	{
 		m_title->setText(tr("Version %1 is available").arg(m_newest));
 		m_subtitle->setText(tr("Loading the changes from GitHub Releases..."));
-		setStatus(tr("Loading..."));
+		setStatus(tr("Loading changes..."), true);
 	}
 
 	void ChangelogDialog::showFailed()
@@ -925,7 +1064,6 @@ namespace CircuitSimulator
 			if (keys.contains(key))
 				hidden.insert(key);
 		m_hiddenTopics = hidden;
-		int position = 0;
 		for (const QString& key : keys)
 		{
 			const QString label = key == QLatin1String("all") ? tr("All") : chipTitle(key);
@@ -934,7 +1072,7 @@ namespace CircuitSimulator
 				connect(chip, &QAbstractButton::clicked, this, [this]() { setTopicShown(QStringLiteral("all"), !isTopicShown(QStringLiteral("all"))); });
 			else
 				connect(chip, &QAbstractButton::clicked, this, [this, key](bool checked) { setTopicShown(key, checked); });
-			m_chipRow->insertWidget(position++, chip);
+			m_chipRow->addWidget(chip);
 			m_chips.push_back(chip);
 		}
 		updateChips();

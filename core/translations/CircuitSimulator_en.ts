@@ -638,7 +638,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Loading...</source>
+        <source>Loading changes...</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

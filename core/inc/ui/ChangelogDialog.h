@@ -14,7 +14,9 @@
 #include <QStringList>
 #include <vector>
 
-class QHBoxLayout;
+class QLayout;
+class QProgressBar;
+class QStackedWidget;
 class QLabel;
 class QLineEdit;
 class QPushButton;
@@ -24,7 +26,8 @@ class QWidget;
 
 namespace CircuitSimulator
 {
-	// "dialog.changelog", 760 x 640 by default. From the top:
+	// "dialog.changelog", 980 x 680 (at most 85 % of the main window's screen; T-242), opened at that size and never
+	// resized by loading. From the top:
 	// - header: the download icon, "N new versions since yours", "M changes · from GitHub Releases" and the pills
 	//   "<installed> installed" -> "<newest> newest";
 	// - filter chips "changelog.chip.<key>" (key "all", "features", "ui", one "module:<name>" per module that has
@@ -41,10 +44,11 @@ namespace CircuitSimulator
 	//   order of the file (icon and colour per topic, the count of matching entries), rows with a kind badge (new +,
 	//   improved arrow, fixed tick, changed !), the text and an optional details line. A group with more than 3 matching
 	//   entries shows 3 and the button "changelog.more" ("+N more · show all"); a search shows all matches. A release
-	//   without changelog.json shows its release notes as plain text. A version whose entries the chips all hide stays
-	//   in the list with the muted line "changelog.empty"; a search hides the versions without a match and shows
-	//   "changelog.noMatch" when nothing matches. The status line "changelog.status" says
-	//   "Loading..." or that the changes could not be loaded;
+	//   without changelog.json shows its release notes as plain text. While loading, and when loading failed or found
+	//   nothing, a centred page "changelog.loadingPage" replaces chips, versions and list: the muted line
+	//   "changelog.status" ("Loading changes..." with the busy bar "changelog.loadingBar", or why nothing is shown).
+	//   A version whose entries the chips all hide stays in the list with the muted line "changelog.empty"; a search
+	//   hides the versions without a match and shows "changelog.noMatch" when nothing matches;
 	// - footer: the legend, "changelog.close" and the primary button "changelog.install" (installRequested).
 	// Texts of the entries come in uiLanguage(), else in English.
 	class CIRCUIT_SIMULATOR_API ChangelogDialog : public QDialog
@@ -54,7 +58,7 @@ namespace CircuitSimulator
 		ChangelogDialog(const QString& installed, const QString& newest, QWidget* parent = nullptr);
 		~ChangelogDialog() override;
 
-		// Shows "Loading..." until setReleases or showFailed.
+		// Shows the loading page until setReleases or showFailed.
 		void showLoading();
 		// The releases, newest first.
 		void setReleases(const std::vector<ReleaseChanges>& releases);
@@ -106,7 +110,8 @@ namespace CircuitSimulator
 		void rebuildNavigation();
 		void applyFilter();
 		void updatePinnedHeader();
-		void setStatus(const QString& text);
+		// A text: the centred page (with the busy bar when `busy`); empty: the list.
+		void setStatus(const QString& text, bool busy = false);
 		Section* sectionOf(const QString& version) const;
 
 		QString m_installed;
@@ -119,7 +124,7 @@ namespace CircuitSimulator
 
 		QLabel* m_title = nullptr;
 		QLabel* m_subtitle = nullptr;
-		QHBoxLayout* m_chipRow = nullptr;
+		QLayout* m_chipRow = nullptr;	// FlowLayout
 		std::vector<QWidget*> m_chips;
 		QLineEdit* m_searchBox = nullptr;
 		QVBoxLayout* m_navigation = nullptr;
@@ -128,6 +133,8 @@ namespace CircuitSimulator
 		QWidget* m_content = nullptr;
 		QVBoxLayout* m_contentLayout = nullptr;
 		QLabel* m_status = nullptr;
+		QProgressBar* m_loadingBar = nullptr;
+		QStackedWidget* m_pages = nullptr;	// 0: loading or failed (centred), 1: the list
 		QLabel* m_noMatch = nullptr;
 		QWidget* m_pinned = nullptr;
 		QPushButton* m_install = nullptr;

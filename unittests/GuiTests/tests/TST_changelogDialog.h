@@ -7,7 +7,9 @@
 // collapsed group ("+2 more · show all"), the version list (a click scrolls to the version, the installed one is
 // disabled). The update button's context menu: What's new, Download and install, Open the release page, disabled
 // before an update is known; the dialog's install button takes the update (portable: the release page); offline the
-// dialog shows its quiet "could not be loaded" line and no message box. Review aid: with CS_UPDATE_SCREENSHOTS the
+// dialog shows its quiet "could not be loaded" line and no message box. T-242: while loading a centred page with the
+// busy bar replaces the list; the dialog opens at its final size (980 x 680 at most) and loading does not change it;
+// narrower, the chips wrap inside the window. Review aid: with CS_UPDATE_SCREENSHOTS the
 // dialog is written there (as shown, light, dark, scrolled, two chips off).
 #pragma once
 
@@ -28,6 +30,7 @@
 #include <QDir>
 #include <QFile>
 #include <QScrollArea>
+#include <QScreen>
 #include <QScrollBar>
 #include <memory>
 
@@ -91,6 +94,7 @@ public:
 	TST_changelogDialog()
 		: Test("TST_changelogDialog")
 	{
+		ADD_TEST(TST_changelogDialog::loadingPageAndSize);
 		ADD_TEST(TST_changelogDialog::sectionsGroupsAndChips);
 		ADD_TEST(TST_changelogDialog::filterSearchAndCollapse);
 		ADD_TEST(TST_changelogDialog::navigationScrolls);
@@ -99,6 +103,70 @@ public:
 	}
 
 private:
+	TEST_FUNCTION(loadingPageAndSize)
+	{
+		TEST_START;
+		using namespace CircuitSimulator;
+		using namespace ChangelogDialogTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+		ChangelogDialog dialog(QStringLiteral("0.6.0"), QStringLiteral("0.7.1"));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(dialog));
+		QWidget* loading = dialog.findChild<QWidget*>(QStringLiteral("changelog.loadingPage"));
+		QWidget* list = dialog.findChild<QWidget*>(QStringLiteral("changelog.listPage"));
+		QWidget* bar = dialog.findChild<QWidget*>(QStringLiteral("changelog.loadingBar"));
+		QLabel* status = dialog.findChild<QLabel*>(QStringLiteral("changelog.status"));
+		TEST_ASSERT(loading && list && bar && status);
+		if (!loading || !list || !bar || !status)
+			return;
+		// Loading: the centred page with the busy bar, no chips or list.
+		TEST_ASSERT(loading->isVisible() && bar->isVisible() && status->isVisible());
+		TEST_ASSERT(!list->isVisible());
+		TEST_COMPARE(status->text(), QStringLiteral("Loading changes..."));
+		// The final size from the start: 980 x 680, at most 85 % of the screen.
+		const QSize opened = dialog.size();
+		TEST_ASSERT(opened.width() <= 980 && opened.height() <= 680);
+		if (const QScreen* screen = dialog.screen())
+		{
+			const QSize available = screen->availableGeometry().size();
+			if (available.width() * 0.85 >= 980 && available.height() * 0.85 >= 680)
+				TEST_COMPARE(opened, QSize(980, 680));
+		}
+
+		// Loaded: the list, the same size.
+		dialog.setReleases(releases());
+		QCoreApplication::processEvents();
+		TEST_ASSERT(list->isVisible() && !loading->isVisible());
+		TEST_ASSERT(status->isHidden());
+		TEST_COMPARE(dialog.size(), opened);
+		TEST_COMPARE(dialog.chipKeys().size(), qsizetype(9));
+
+		// Narrower by hand: the chips wrap inside the window.
+		dialog.resize(760, opened.height());
+		QCoreApplication::processEvents();
+		TEST_COMPARE(dialog.width(), 760);
+		QWidget* chips = dialog.findChild<QWidget*>(QStringLiteral("changelog.chips"));
+		TEST_ASSERT(chips != nullptr);
+		if (chips)
+			for (const QString& key : dialog.chipKeys())
+			{
+				QWidget* chip = dialog.findChild<QWidget*>(QStringLiteral("changelog.chip.") + key);
+				TEST_ASSERT_M(chip && chip->isVisible() && chip->geometry().right() < chips->width(), key.toStdString());
+			}
+		dialog.resize(opened);
+		QCoreApplication::processEvents();
+
+		// Loading again, then failed: the centred page, the size stays.
+		dialog.showLoading();
+		QCoreApplication::processEvents();
+		TEST_ASSERT(loading->isVisible() && bar->isVisible());
+		dialog.showFailed();
+		QCoreApplication::processEvents();
+		TEST_ASSERT(loading->isVisible() && !bar->isVisible() && status->isVisible());
+		TEST_ASSERT(status->text().startsWith(QStringLiteral("The list of changes could not be loaded")));
+		TEST_COMPARE(dialog.size(), opened);
+		dialog.close();
+	}
+
 	TEST_FUNCTION(sectionsGroupsAndChips)
 	{
 		TEST_START;

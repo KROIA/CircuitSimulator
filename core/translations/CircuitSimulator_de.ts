@@ -638,8 +638,8 @@
         <translation>Die Änderungen werden von GitHub Releases geladen...</translation>
     </message>
     <message>
-        <source>Loading...</source>
-        <translation>Wird geladen...</translation>
+        <source>Loading changes...</source>
+        <translation>Änderungen werden geladen...</translation>
     </message>
     <message>
         <source>The list of changes could not be loaded.</source>
