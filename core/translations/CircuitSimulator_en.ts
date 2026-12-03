@@ -552,6 +552,169 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ChangelogDialog</name>
+    <message>
+        <source>New features</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>User interface</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Files &amp; examples</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bug fixes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Module · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electrical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pneumatics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What&apos;s new — Circuit Simulator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 newest</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No change matches the filter.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>improved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>fixed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>changed behaviour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download and install %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Version %1 is available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading the changes from GitHub Releases...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The list of changes could not be loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The list of changes could not be loaded from GitHub Releases. Check the connection and open this window again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>patch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>feature release</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No release notes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No release notes were found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No release notes were found for the versions after %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 new version since yours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 new versions since yours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 change · from GitHub Releases</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 changes · from GitHub Releases</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 change</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>release notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>+%1 more · show all</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::CommandPalette</name>
     <message>
         <source>Command; @ device tag; + library part</source>
@@ -5630,6 +5793,18 @@
     </message>
     <message>
         <source>Update</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What&apos;s new in %1...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download and install %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the release page</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

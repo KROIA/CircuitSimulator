@@ -552,6 +552,169 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::ChangelogDialog</name>
+    <message>
+        <source>New features</source>
+        <translation>Neue Funktionen</translation>
+    </message>
+    <message>
+        <source>User interface</source>
+        <translation>Benutzeroberfläche</translation>
+    </message>
+    <message>
+        <source>Files &amp; examples</source>
+        <translation>Dateien &amp; Beispiele</translation>
+    </message>
+    <message>
+        <source>Bug fixes</source>
+        <translation>Fehlerbehebungen</translation>
+    </message>
+    <message>
+        <source>Module · %1</source>
+        <translation>Modul · %1</translation>
+    </message>
+    <message>
+        <source>Electrical</source>
+        <translation>Elektrik</translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation>Logik</translation>
+    </message>
+    <message>
+        <source>Pneumatics</source>
+        <translation>Pneumatik</translation>
+    </message>
+    <message>
+        <source>What&apos;s new — Circuit Simulator</source>
+        <translation>Neuerungen — Circuit Simulator</translation>
+    </message>
+    <message>
+        <source>%1 installed</source>
+        <translation>%1 installiert</translation>
+    </message>
+    <message>
+        <source>%1 newest</source>
+        <translation>%1 neueste</translation>
+    </message>
+    <message>
+        <source>Search changes</source>
+        <translation>Änderungen suchen</translation>
+    </message>
+    <message>
+        <source>No change matches the filter.</source>
+        <translation>Keine Änderung passt zum Filter.</translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation>neu</translation>
+    </message>
+    <message>
+        <source>improved</source>
+        <translation>verbessert</translation>
+    </message>
+    <message>
+        <source>fixed</source>
+        <translation>behoben</translation>
+    </message>
+    <message>
+        <source>changed behaviour</source>
+        <translation>geändertes Verhalten</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Download and install %1</source>
+        <translation>%1 herunterladen und installieren</translation>
+    </message>
+    <message>
+        <source>Version %1 is available</source>
+        <translation>Version %1 ist verfügbar</translation>
+    </message>
+    <message>
+        <source>Loading the changes from GitHub Releases...</source>
+        <translation>Die Änderungen werden von GitHub Releases geladen...</translation>
+    </message>
+    <message>
+        <source>Loading...</source>
+        <translation>Wird geladen...</translation>
+    </message>
+    <message>
+        <source>The list of changes could not be loaded.</source>
+        <translation>Die Liste der Änderungen konnte nicht geladen werden.</translation>
+    </message>
+    <message>
+        <source>The list of changes could not be loaded from GitHub Releases. Check the connection and open this window again.</source>
+        <translation>Die Liste der Änderungen konnte nicht von GitHub Releases geladen werden. Prüfen Sie die Verbindung und öffnen Sie dieses Fenster erneut.</translation>
+    </message>
+    <message>
+        <source>patch</source>
+        <translation>Patch</translation>
+    </message>
+    <message>
+        <source>feature release</source>
+        <translation>Funktionsversion</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <source>No release notes.</source>
+        <translation>Keine Versionshinweise.</translation>
+    </message>
+    <message>
+        <source>No release notes were found.</source>
+        <translation>Keine Versionshinweise gefunden.</translation>
+    </message>
+    <message>
+        <source>No release notes were found for the versions after %1.</source>
+        <translation>Für die Versionen nach %1 wurden keine Versionshinweise gefunden.</translation>
+    </message>
+    <message>
+        <source>1 new version since yours</source>
+        <translation>1 neue Version seit Ihrer</translation>
+    </message>
+    <message>
+        <source>%1 new versions since yours</source>
+        <translation>%1 neue Versionen seit Ihrer</translation>
+    </message>
+    <message>
+        <source>1 change · from GitHub Releases</source>
+        <translation>1 Änderung · von GitHub Releases</translation>
+    </message>
+    <message>
+        <source>%1 changes · from GitHub Releases</source>
+        <translation>%1 Änderungen · von GitHub Releases</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Alle</translation>
+    </message>
+    <message>
+        <source>1 change</source>
+        <translation>1 Änderung</translation>
+    </message>
+    <message>
+        <source>%1 changes</source>
+        <translation>%1 Änderungen</translation>
+    </message>
+    <message>
+        <source>release notes</source>
+        <translation>Versionshinweise</translation>
+    </message>
+    <message>
+        <source>installed</source>
+        <translation>installiert</translation>
+    </message>
+    <message>
+        <source>+%1 more · show all</source>
+        <translation>+%1 weitere · alle zeigen</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::CommandPalette</name>
     <message>
         <source>Command; @ device tag; + library part</source>
@@ -5631,6 +5794,18 @@
     <message>
         <source>Update</source>
         <translation>Aktualisierung</translation>
+    </message>
+    <message>
+        <source>What&apos;s new in %1...</source>
+        <translation>Neuerungen in %1...</translation>
+    </message>
+    <message>
+        <source>Download and install %1</source>
+        <translation>%1 herunterladen und installieren</translation>
+    </message>
+    <message>
+        <source>Open the release page</source>
+        <translation>Release-Seite öffnen</translation>
     </message>
     <message>
         <source>The update could not be installed.</source>

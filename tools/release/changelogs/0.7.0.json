@@ -1,0 +1,214 @@
+{
+  "format": 1,
+  "version": "0.7.0",
+  "entries": [
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "Updates: a green download button at the top right, next to the ribbon tabs, shows a new version; one click downloads, installs and starts the new version",
+        "de": "Updates: Eine grüne Download-Schaltfläche oben rechts neben den Ribbon-Reitern zeigt eine neue Version; ein Klick lädt sie herunter, installiert sie und startet die neue Version"
+      },
+      "details": {
+        "en": "Its tooltip names the new and the installed version, and it shows the download progress.",
+        "de": "Der Tooltip nennt die neue und die installierte Version, und die Schaltfläche zeigt den Fortschritt des Downloads."
+      }
+    },
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "After an update, the project that was open opens again",
+        "de": "Nach einem Update öffnet sich das zuvor geöffnete Projekt wieder"
+      },
+      "details": {
+        "en": "A saved file only; a project given on the command line comes first.",
+        "de": "Nur eine gespeicherte Datei; ein Projekt aus der Befehlszeile hat Vorrang."
+      }
+    },
+    {
+      "topic": "features",
+      "kind": "improved",
+      "text": {
+        "en": "The update check runs at every start when it is switched on; the once-a-day limit is gone",
+        "de": "Die Update-Prüfung läuft bei jedem Start, wenn sie eingeschaltet ist; die Begrenzung auf einmal pro Tag entfällt"
+      }
+    },
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "Scope: Ctrl + mouse wheel zooms the time axis around the mouse; Show All (Ctrl+0) returns to the full recording",
+        "de": "Oszilloskop: Strg + Mausrad zoomt die Zeitachse um die Mausposition; Alles zeigen (Strg+0) kehrt zur ganzen Aufzeichnung zurück"
+      }
+    },
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "Scope: with both cursors set, an arrow shows the time difference and its frequency, also in the SVG and PNG export",
+        "de": "Oszilloskop: Mit beiden Cursorn zeigt ein Pfeil die Zeitdifferenz und ihre Frequenz, auch im SVG- und PNG-Export"
+      }
+    },
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "Scope: lanes can have an alias (F2 or double-click in the lane list); it is saved with the project and can be undone",
+        "de": "Oszilloskop: Spuren können einen Alias haben (F2 oder Doppelklick in der Spurliste); er wird mit dem Projekt gespeichert und lässt sich rückgängig machen"
+      }
+    },
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "Scope: right-click a wire or a net label and choose \"Add @NAME to Scope\" to record a whole logic net",
+        "de": "Oszilloskop: Rechtsklick auf eine Leitung oder einen Netznamen und \"@NAME zum Oszilloskop hinzufügen\" zeichnet ein ganzes Logiknetz auf"
+      },
+      "details": {
+        "en": "A net lane follows its net when the net label is renamed; adding the same net twice gives one lane.",
+        "de": "Eine Netzspur folgt ihrem Netz, wenn der Netzname umbenannt wird; dasselbe Netz zweimal hinzuzufügen ergibt eine Spur."
+      }
+    },
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "While simulating, a click on a wire selects it and the Scope highlights the lane of its net",
+        "de": "Während der Simulation wählt ein Klick eine Leitung aus, und das Oszilloskop hebt die Spur ihres Netzes hervor"
+      }
+    },
+    {
+      "topic": "ui",
+      "kind": "new",
+      "text": {
+        "en": "Right-click the update button to see what's new before you install it",
+        "de": "Rechtsklick auf die Update-Schaltfläche zeigt die Neuerungen vor der Installation"
+      }
+    },
+    {
+      "topic": "ui",
+      "kind": "new",
+      "text": {
+        "en": "Messages panel: select several rows and copy them with Ctrl+C or the context menu; the tooltip shows the full message",
+        "de": "Meldungen: Mehrere Zeilen auswählen und mit Strg+C oder dem Kontextmenü kopieren; der Tooltip zeigt die ganze Meldung"
+      }
+    },
+    {
+      "topic": "ui",
+      "kind": "new",
+      "text": {
+        "en": "New Part has its own icon in the Component Browser and on the ribbon",
+        "de": "Neues Bauteil hat ein eigenes Symbol im Bauteilbrowser und im Ribbon"
+      }
+    },
+    {
+      "topic": "ui",
+      "kind": "new",
+      "text": {
+        "en": "New settings group \"Wire styles\": colour, line width and pattern per signal type; changes show at once",
+        "de": "Neue Einstellungsgruppe \"Leitungsstile\": Farbe, Linienbreite und Muster je Signaltyp; Änderungen sind sofort sichtbar"
+      }
+    },
+    {
+      "topic": "module:logic",
+      "kind": "new",
+      "text": {
+        "en": "AND, OR, NAND and NOR gates take 2 to 8 inputs: press + and - on the sheet or use the Inputs row in Properties",
+        "de": "UND-, ODER-, NAND- und NOR-Gatter haben 2 bis 8 Eingänge: + und - auf dem Blatt oder die Zeile Eingänge in den Eigenschaften"
+      },
+      "details": {
+        "en": "The separate 3- and 4-input gates are gone from the library; projects that contain them still open and simulate.",
+        "de": "Die separaten Gatter mit 3 und 4 Eingängen entfallen in der Bibliothek; Projekte, die sie enthalten, öffnen und simulieren weiterhin."
+      }
+    },
+    {
+      "topic": "module:logic",
+      "kind": "new",
+      "text": {
+        "en": "Logic wires show their signal type as a line style: bit solid, integer dashed, real dash-dot",
+        "de": "Logikleitungen zeigen ihren Signaltyp als Linienstil: Bit durchgezogen, Ganzzahl gestrichelt, Real strichpunktiert"
+      }
+    },
+    {
+      "topic": "module:logic",
+      "kind": "new",
+      "text": {
+        "en": "Logic blocks show a signal preview, a small timing diagram, in the Component Browser tooltip and in Properties",
+        "de": "Logikbausteine zeigen eine Signalvorschau, ein kleines Zeitdiagramm, im Tooltip des Bauteilbrowsers und in den Eigenschaften"
+      }
+    },
+    {
+      "topic": "module:logic",
+      "kind": "changed",
+      "text": {
+        "en": "Edits that would join logic nets of different signal types are refused with a message that names both pins",
+        "de": "Änderungen, die Logiknetze verschiedener Signaltypen verbinden würden, werden mit einer Meldung abgelehnt, die beide Anschlüsse nennt"
+      },
+      "details": {
+        "en": "Projects with older mixed-type nets still open and can be edited.",
+        "de": "Projekte mit älteren gemischten Netzen öffnen sich weiterhin und lassen sich bearbeiten."
+      }
+    },
+    {
+      "topic": "module:logic",
+      "kind": "changed",
+      "text": {
+        "en": "The Scope shows logic and boolean signals only; adding an analog signal is refused with a message",
+        "de": "Das Oszilloskop zeigt nur noch Logik- und Bool-Signale; ein analoges Signal hinzuzufügen wird mit einer Meldung abgelehnt"
+      },
+      "details": {
+        "en": "Analog lanes of older projects are hidden and named once in Messages; scripts and the CLI still record analog signals.",
+        "de": "Analoge Spuren älterer Projekte werden ausgeblendet und einmal in den Meldungen genannt; Skripte und die CLI zeichnen analoge Signale weiterhin auf."
+      }
+    },
+    {
+      "topic": "module:electrical",
+      "kind": "improved",
+      "text": {
+        "en": "Contact symbols: the lines of NC contacts now cross slightly where they meet, and the contactor arc is gone from main contacts",
+        "de": "Kontaktsymbole: Die Linien von Öffnern kreuzen sich jetzt leicht, und der Schützbogen an den Hauptkontakten entfällt"
+      }
+    },
+    {
+      "topic": "files",
+      "kind": "improved",
+      "text": {
+        "en": "Examples use the compact title block and the newest library parts",
+        "de": "Die Beispiele verwenden das kompakte Schriftfeld und die neuesten Bibliotheksbauteile"
+      }
+    },
+    {
+      "topic": "files",
+      "kind": "improved",
+      "text": {
+        "en": "New optional file key inputs; the file format version stays 2",
+        "de": "Neuer optionaler Dateischlüssel inputs; die Version des Dateiformats bleibt 2"
+      }
+    },
+    {
+      "topic": "files",
+      "kind": "improved",
+      "text": {
+        "en": "Theme, UI scale and language are stored in a new form in settings.json; older settings files still load",
+        "de": "Design, UI-Skalierung und Sprache werden in neuer Form in settings.json gespeichert; ältere Einstellungsdateien werden weiterhin geladen"
+      }
+    },
+    {
+      "topic": "files",
+      "kind": "changed",
+      "text": {
+        "en": "The log of the previous run is kept as CircuitSim.1.log",
+        "de": "Das Protokoll des vorigen Laufs heißt jetzt CircuitSim.1.log"
+      }
+    },
+    {
+      "topic": "bugfixes",
+      "kind": "fixed",
+      "text": {
+        "en": "Scope: a power part's lane no longer shows a constant 1",
+        "de": "Oszilloskop: Die Spur eines Leistungsbauteils zeigt keine konstante 1 mehr"
+      }
+    }
+  ]
+}

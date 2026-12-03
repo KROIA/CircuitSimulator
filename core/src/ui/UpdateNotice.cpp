@@ -3,6 +3,8 @@
 // download and installer start (T-223, T-237).
 #include "ui/UpdateNotice.h"
 #include "ui/AppSettingsStore.h"
+#include "ui/ChangelogDialog.h"
+#include "file/UpdateChangelog.h"
 #include "ui/FileWorkflow.h"
 #include "CircuitSimulator_info.h"
 #include <QApplication>
@@ -11,6 +13,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QMainWindow>
+#include <QMenu>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -148,7 +151,10 @@ namespace CircuitSimulator
 
 	void NetworkUpdateFetcher::fetchJson(const QUrl& url, JsonDone done)
 	{
-		QNetworkReply* reply = m_network->get(makeRequest(url, kJsonTimeoutMs, "application/vnd.github+json"));
+		// The API answers JSON; an asset's download address (changelog.json, T-239) redirects to GitHub's file host.
+		const QByteArray accept = url.host() == QLatin1String("api.github.com") ? QByteArray("application/vnd.github+json")
+																				  : QByteArray("application/json, application/octet-stream, */*");
+		QNetworkReply* reply = m_network->get(makeRequest(url, kJsonTimeoutMs, accept));
 		m_replies.emplace_back(reply);
 		connect(reply, &QNetworkReply::finished, this, [this, reply, done = std::move(done)]() {
 			const QString error = replyError(reply);
@@ -201,6 +207,7 @@ namespace CircuitSimulator
 		, m_window(window)
 		, m_files(files)
 		, m_checker(new UpdateChecker(this))
+		, m_changelog(new UpdateChangelogLoader(this))
 	{
 		m_checker->setFetcher(std::make_unique<NetworkUpdateFetcher>());
 
@@ -228,18 +235,21 @@ namespace CircuitSimulator
 		ribbonTabs.setCornerWidget(m_button, Qt::TopRightCorner);
 		m_button->hide();
 		connect(m_button, &QToolButton::clicked, this, &UpdateNotice::takeUpdate);
+		// T-239: right-click: What's new, Download and install, the release page.
+		m_button->setContextMenuPolicy(Qt::CustomContextMenu);
+		connect(m_button, &QToolButton::customContextMenuRequested, this, [this](const QPoint& position) {
+			QMenu* menu = createContextMenu(m_button);
+			menu->setAttribute(Qt::WA_DeleteOnClose);
+			menu->popup(m_button->mapToGlobal(position));
+		});
+		connect(m_changelog, &UpdateChangelogLoader::finished, this, &UpdateNotice::fillChangelog);
 
 		connect(m_checker, &UpdateChecker::updateAvailable, this, &UpdateNotice::showAvailable);
 		connect(m_checker, &UpdateChecker::checkFinished, this, [this](UpdateChecker::Result result) {
 			if (result == UpdateChecker::Result::UpToDate && !m_checker->isDownloading())
 				m_button->hide();
 		});
-		connect(m_checker, &UpdateChecker::openPage, this, [this](const QUrl& url) {
-			if (m_urlOpener)
-				m_urlOpener(url);
-			else
-				QDesktopServices::openUrl(url);
-		});
+		connect(m_checker, &UpdateChecker::openPage, this, &UpdateNotice::openUrl);
 		connect(m_checker, &UpdateChecker::downloadProgress, this, &UpdateNotice::showProgress);
 		connect(m_checker, &UpdateChecker::installerReady, this, &UpdateNotice::runInstaller);
 		connect(m_checker, &UpdateChecker::installFailed, this, &UpdateNotice::showFailure);
@@ -338,6 +348,101 @@ namespace CircuitSimulator
 		m_progress->show();
 		showProgress(0, -1);
 		m_checker->apply(downloadFolder());
+	}
+
+	void UpdateNotice::openUrl(const QUrl& url)
+	{
+		if (m_urlOpener)
+			m_urlOpener(url);
+		else
+			QDesktopServices::openUrl(url);
+	}
+
+	QMenu* UpdateNotice::createContextMenu(QWidget* parent)
+	{
+		QMenu* menu = new QMenu(parent);
+		menu->setObjectName("updateButton.menu");
+		const bool known = m_checker->available().has_value();
+		const QString version = known ? m_checker->available()->version : QString();
+		const QColor muted(0x57, 0x60, 0x6a);
+		QAction* whatsNew = menu->addAction(ChangelogDialog::tintedIcon(QStringLiteral(":/icons/changelog/all.svg"), muted),
+											tr("What's new in %1...").arg(version));
+		whatsNew->setObjectName("update.whatsNew");
+		whatsNew->setEnabled(known);
+		connect(whatsNew, &QAction::triggered, this, [this]() { showChangelog(); });
+		QAction* install = menu->addAction(icon(), tr("Download and install %1").arg(version));
+		install->setObjectName("update.install");
+		install->setEnabled(known && !m_checker->isDownloading());
+		connect(install, &QAction::triggered, this, &UpdateNotice::takeUpdate);
+		menu->addSeparator();
+		QAction* page = menu->addAction(ChangelogDialog::tintedIcon(QStringLiteral(":/icons/changelog/link.svg"), muted), tr("Open the release page"));
+		page->setObjectName("update.releasePage");
+		page->setEnabled(known);
+		connect(page, &QAction::triggered, this, [this]() { openReleasePage(); });
+		menu->setDefaultAction(whatsNew);
+		return menu;
+	}
+
+	bool UpdateNotice::openReleasePage()
+	{
+		if (!m_checker->available())
+			return false;
+		QUrl url = m_checker->available()->htmlUrl;
+		if (url.isEmpty())
+			url = UpdateCheck::releasesPageUrl(m_checker->repository());
+		openUrl(url);
+		return true;
+	}
+
+	ChangelogDialog* UpdateNotice::showChangelog()
+	{
+		if (!m_checker->available())
+			return nullptr;
+		const QString installed = m_checker->currentVersion();
+		const QString newest = m_checker->available()->version;
+		if (m_changelogDialog && (!m_changelogDialog->isVisible() || m_changelogDialog->property("newest").toString() != newest))
+		{
+			// Closed (it deletes itself later), or another update was found since: a fresh dialog.
+			m_changelogDialog->close();
+			m_changelogDialog = nullptr;
+		}
+		if (!m_changelogDialog)
+		{
+			ChangelogDialog* dialog = new ChangelogDialog(installed, newest, &m_window);
+			dialog->setAttribute(Qt::WA_DeleteOnClose);
+			dialog->setProperty("newest", newest);
+			connect(dialog, &ChangelogDialog::installRequested, this, [this, dialog]() {
+				dialog->close();
+				takeUpdate();
+			});
+			m_changelogDialog = dialog;
+			if (!m_changelog->covers(m_checker->repository(), installed, newest))
+				m_changelog->load(m_checker->fetcher(), m_checker->repository(), installed, newest);	// may finish at once
+			fillChangelog();
+		}
+		m_changelogDialog->show();
+		m_changelogDialog->raise();
+		m_changelogDialog->activateWindow();
+		return m_changelogDialog;
+	}
+
+	void UpdateNotice::fillChangelog()
+	{
+		if (!m_changelogDialog || m_changelog->newest() != m_changelogDialog->property("newest").toString())
+			return;
+		switch (m_changelog->state())
+		{
+		case UpdateChangelogLoader::State::Loaded:
+			m_changelogDialog->setReleases(m_changelog->releases());
+			break;
+		case UpdateChangelogLoader::State::Failed:
+			m_changelogDialog->showFailed();
+			break;
+		case UpdateChangelogLoader::State::Idle:
+		case UpdateChangelogLoader::State::Loading:
+			m_changelogDialog->showLoading();
+			break;
+		}
 	}
 
 	bool UpdateNotice::reopenAtStart(bool commandLineProject)

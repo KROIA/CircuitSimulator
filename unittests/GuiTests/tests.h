@@ -77,6 +77,7 @@
 #include "tests/TST_labelDrag.h"
 #include "tests/TST_openExample.h"
 #include "tests/TST_updateNotice.h"
+#include "tests/TST_changelogDialog.h"
 #include "tests/TST_updateLive.h"
 #include "tests/TST_docScreenshots.h"
 #include "tests/TST_docAnimations.h"

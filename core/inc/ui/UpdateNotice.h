@@ -14,6 +14,7 @@
 #include <vector>
 
 class QMainWindow;
+class QMenu;
 class QNetworkAccessManager;
 class QNetworkReply;
 class QProgressDialog;
@@ -22,7 +23,9 @@ class QToolButton;
 
 namespace CircuitSimulator
 {
+	class ChangelogDialog;
 	class FileWorkflow;
+	class UpdateChangelogLoader;
 
 	// The real fetcher: QNetworkAccessManager over HTTPS (the TLS backend plugin tls/qschannelbackend.dll is deployed
 	// next to the exe). Requests send a User-Agent (GitHub requires one) and follow redirects (the asset downloads go
@@ -68,6 +71,13 @@ namespace CircuitSimulator
 	//   updateState/reopenProject (AppSettingsStore, saved at once); a launch that fails clears it again. Cancel, a
 	//   refused or a failed download write nothing. The next start calls reopenAtStart() once.
 	// A failed check shows nothing (one log line, UpdateChecker).
+	// Context menu (T-239): a right-click on the button opens createContextMenu(): "What's new in X..."
+	// ("update.whatsNew", showChangelog), "Download and install X" ("update.install", takeUpdate, as the left click) and
+	// "Open the release page" ("update.releasePage", the release's html_url). Every entry is disabled while no update is
+	// known (the button is hidden then anyway). showChangelog() opens the non-modal ChangelogDialog "dialog.changelog"
+	// (one at a time; a second call raises it): its data comes from UpdateChangelogLoader through the checker's fetcher,
+	// loaded once per installed/newest pair and kept (a failed load is tried again at the next open). Its install button
+	// closes it and calls takeUpdate. Offline or a failed fetch: no message box, the dialog says it could not load.
 	class CIRCUIT_SIMULATOR_API UpdateNotice : public QObject
 	{
 		Q_OBJECT
@@ -88,6 +98,13 @@ namespace CircuitSimulator
 		void checkNow(const QString& repository = QString());
 		// The click on the notice (see above); nothing while no update is available.
 		void takeUpdate();
+		// T-239: the button's context menu (see above); the caller owns it.
+		QMenu* createContextMenu(QWidget* parent);
+		// T-239: opens (or raises) the "What's new" dialog; null while no update is known.
+		ChangelogDialog* showChangelog();
+		// T-239: opens the available release's page; false while no update is known.
+		bool openReleasePage();
+		UpdateChangelogLoader& changelog() { return *m_changelog; }
 		// T-238, at the app's start (main.cpp, after the recovery offer): reads and always clears
 		// updateState/reopenProject. Without a project on the command line (`commandLineProject` false) it opens the
 		// recorded file through FileWorkflow::open (as Open does); a missing or unreadable file gives one log line and
@@ -117,6 +134,8 @@ namespace CircuitSimulator
 		void closeProgress();
 		void runInstaller(const QString& path);
 		void showFailure(const QString& message);
+		void fillChangelog();
+		void openUrl(const QUrl& url);
 
 		QMainWindow& m_window;
 		FileWorkflow& m_files;
@@ -124,6 +143,8 @@ namespace CircuitSimulator
 		QToolButton* m_button = nullptr;
 		int m_shownPercent = -2;	// the percent the button shows while downloading; -1 while unknown
 		QPointer<QProgressDialog> m_progress;
+		UpdateChangelogLoader* m_changelog = nullptr;
+		QPointer<ChangelogDialog> m_changelogDialog;
 		Launcher m_launcher;
 		UrlOpener m_urlOpener;
 	};

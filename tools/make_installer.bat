@@ -7,6 +7,7 @@ REM
 REM Builds the Windows installer (T-148, D-057):  build\installer\CircuitSim-Setup-<version>.exe
 REM and its checksum (T-223):                     build\installer\CircuitSim-Setup-<version>.exe.sha256
 REM ("<sha256 hex>  CircuitSim-Setup-<version>.exe"; the release attaches both, the app's update check needs both)
+REM and the changelog (T-239):                    build\installer\changelog.json  (a copy of tools\release\changelogs\<version>.json)
 REM 1. tools\make_portable.bat <preset> builds the apps and the portable folder build\portable\<preset>\CircuitSim-<version>\
 REM 2. the version is LIBRARY_VERSION of CMakeLists.txt
 REM 3. Inno Setup 6 (ISCC.exe) compiles tools\installer\CircuitSimulator.iss from the portable folder.
@@ -78,8 +79,21 @@ if not defined hash (
 )
 set "hash=%hash: =%"
 > "%setupFile%.sha256" echo %hash%  CircuitSim-Setup-%version%.exe
+REM ---- changelog (T-239, D-074): the "What's new" dialog of the app reads the release asset changelog.json ----
+set "changelogSource=%projectRootPath%\tools\release\changelogs\%version%.json"
+if exist "%outputDir%\changelog.json" del /q "%outputDir%\changelog.json"
+if exist "%changelogSource%" (
+    copy /y "%changelogSource%" "%outputDir%\changelog.json" >nul
+    if errorlevel 1 (
+        echo ERROR: could not copy "%changelogSource%".
+        goto :fail
+    )
+) else (
+    echo WARNING: "%changelogSource%" is missing; the release gets no changelog.json and the app shows its release notes instead.
+)
 echo Done: %setupFile%
 echo       %setupFile%.sha256
+if exist "%outputDir%\changelog.json" echo       %outputDir%\changelog.json
 exit /b 0
 
 :fail

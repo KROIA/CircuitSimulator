@@ -4,11 +4,14 @@
 #pragma once
 
 #include "CircuitSimulator_base.h"
+#include <QDateTime>
 #include <QString>
 #include <QUrl>
 #include <QVersionNumber>
 #include <optional>
 #include <vector>
+
+class QJsonObject;
 
 namespace CircuitSimulator
 {
@@ -27,6 +30,8 @@ namespace CircuitSimulator
 		QUrl htmlUrl;			// html_url: the release page
 		bool prerelease = false;
 		bool draft = false;
+		QString body;			// the release notes (Markdown as written on GitHub); T-239 shows them as plain text
+		QDateTime publishedAt;	// published_at (UTC); invalid for a draft
 		std::vector<Asset> assets;
 
 		// The asset named `name`; null when the release has none.
@@ -66,6 +71,8 @@ namespace CircuitSimulator
 
 		// The release of a `releases/latest` answer; empty when the JSON is no release (no tag_name).
 		static std::optional<UpdateRelease> parseRelease(const QByteArray& json);
+		// The release of one object of a release (or release list) answer; empty without tag_name.
+		static std::optional<UpdateRelease> releaseFromJson(const QJsonObject& object);
 
 		static QString setupAssetName(const QString& version) { return QStringLiteral("CircuitSim-Setup-%1.exe").arg(version); }
 		static QString checksumAssetName(const QString& asset) { return asset + QStringLiteral(".sha256"); }
