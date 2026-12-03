@@ -7,7 +7,10 @@
 // the checksum and calls the injected launcher with the installer and /SILENT /CLOSEAPPLICATIONS /RELAUNCH (no process
 // starts; the window's close is refused, so the test app does not quit). The window starts no check by itself.
 // Settings, group Updates: the checkbox turns the check at start off (saved), Check now looks at once and shows the
-// result. A temporary settings folder each (FileWorkflowTestHelpers::SettingsFolder); downloads go to a temporary TEMP
+// result. Reopen (T-238): when the launcher is called, updateState/reopenProject holds the open project's file (on disk;
+// also after Save or Discard in the save prompt), nothing for an untitled project, nothing after a cancelled or failed
+// download or a failed launch; reopenAtStart opens the recorded file once and clears the key, a missing file only
+// clears it, a project on the command line wins. A temporary settings folder each (FileWorkflowTestHelpers::SettingsFolder); downloads go to a temporary TEMP
 // folder. Review aid: when the environment variable CS_UPDATE_SCREENSHOTS names a folder, the window with the button
 // (light and dark theme), the button while downloading and the Settings page are written there.
 #pragma once
@@ -26,6 +29,8 @@
 #include <QFile>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
 #include <QStatusBar>
 #include <QTabWidget>
 #include <QTemporaryDir>
@@ -149,6 +154,16 @@ namespace UpdateNoticeTestHelpers
 		return fake;
 	}
 
+	// The download's checksum and installer content.
+	inline QByteArray fakeInstaller()
+	{
+		return QByteArray("fake installer of 0.6.0 ").repeated(64);
+	}
+	inline QByteArray fakeChecksum()
+	{
+		return QCryptographicHash::hash(fakeInstaller(), QCryptographicHash::Sha256).toHex() + "  CircuitSim-Setup-0.6.0.exe\n";
+	}
+
 	// The update button in the corner of the ribbon's tab widget.
 	inline QToolButton* updateButton(MainWindow& window)
 	{
@@ -176,6 +191,9 @@ public:
 		ADD_TEST(TST_updateNotice::buttonHiddenWithoutNewerVersion);
 		ADD_TEST(TST_updateNotice::clickDownloadsAndRelaunches);
 		ADD_TEST(TST_updateNotice::settingsCheckboxAndCheckNow);
+		ADD_TEST(TST_updateNotice::launchRecordsOpenProject);
+		ADD_TEST(TST_updateNotice::noRecordWithoutLaunch);
+		ADD_TEST(TST_updateNotice::reopenAtStartOnce);
 	}
 
 private:
@@ -418,6 +436,208 @@ private:
 		TEST_ASSERT(!window.updates().checker().isEnabled());
 		TEST_ASSERT(window.updates().checker().checkAtStart() == UpdateChecker::Result::Disabled);
 		TEST_COMPARE(fake->jsonRequests.size(), qsizetype(1));
+	}
+
+	// T-238: the launcher sees updateState/reopenProject written (in the store and in settings.json): the saved file
+	// after Save in the prompt and after Discard, nothing for an untitled project (a stale value goes).
+	TEST_FUNCTION(launchRecordsOpenProject)
+	{
+		TEST_START;
+		using namespace UpdateNoticeTestHelpers;
+		using namespace FileWorkflowTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+		SettingsFolder settings;
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		TempRedirect redirect(QDir(temp.path()).filePath(QStringLiteral("tmp")));
+		const QString file = QDir(temp.path()).filePath(QStringLiteral("project.csim"));
+		TEST_ASSERT(saveLatchAs(file));
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		FakeFetcher* fake = useFake(window);
+		UpdateNotice& updates = window.updates();
+		QStringList recorded;	// the key at each launch
+		QStringList onDisk;
+		updates.setLauncher([&](const QString&, const QStringList&) {
+			recorded << AppSettingsStore::instance().updateReopenProject();
+			onDisk << SettingsTestHelpers::settingsFile().value("updateState").toObject().value("reopenProject").toString();
+			return true;
+		});
+		CloseRefuser refuser;
+		window.installEventFilter(&refuser);
+		updates.checkAtStart();
+		QToolButton* button = updateButton(window);
+		TEST_ASSERT(button && button->isVisible());
+		if (!button)
+			return;
+		const auto update = [&]() {
+			if (!UnitTest::Gui::click(button))
+				return false;
+			return fake->finishDownload(fakeChecksum()) && fake->finishDownload(fakeInstaller());
+		};
+
+		// Changed, Save in the prompt: the file.
+		TEST_ASSERT(window.openProject(file));
+		TEST_ASSERT(edit(window));
+		bool seen = false;
+		answer("fileWorkflow.savePrompt", QMessageBox::Save, seen);
+		TEST_ASSERT(update());
+		TEST_ASSERT(seen);
+		TEST_ASSERT(window.session().isClean());
+		// Changed, Discard: the saved file.
+		TEST_ASSERT(edit(window));
+		answer("fileWorkflow.savePrompt", QMessageBox::Discard, seen);
+		TEST_ASSERT(update());
+		TEST_ASSERT(seen);
+		// Untitled (a new project): nothing; the value of the round before goes.
+		answer("fileWorkflow.savePrompt", QMessageBox::Discard, seen);
+		TEST_ASSERT(window.files().newProject());
+		TEST_ASSERT(seen);
+		TEST_ASSERT(update());
+		TEST_COMPARE(recorded, (QStringList{ file, file, QString() }));
+		TEST_COMPARE(onDisk, recorded);
+		TEST_ASSERT(UnitTest::Gui::waitFor([]() { return QApplication::activeModalWidget() == nullptr; }, 5000));
+		window.removeEventFilter(&refuser);
+		updates.setLauncher({});
+	}
+
+	// T-238: Cancel in the save prompt, a cancelled download, a failed download and a failed launch leave the key empty.
+	TEST_FUNCTION(noRecordWithoutLaunch)
+	{
+		TEST_START;
+		using namespace UpdateNoticeTestHelpers;
+		using namespace FileWorkflowTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+		SettingsFolder settings;
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		TempRedirect redirect(QDir(temp.path()).filePath(QStringLiteral("tmp")));
+		const QString file = QDir(temp.path()).filePath(QStringLiteral("project.csim"));
+		TEST_ASSERT(saveLatchAs(file));
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		FakeFetcher* fake = useFake(window);
+		UpdateNotice& updates = window.updates();
+		int launches = 0;
+		bool launchResult = true;
+		updates.setLauncher([&](const QString&, const QStringList&) {
+			++launches;
+			return launchResult;
+		});
+		CloseRefuser refuser;
+		window.installEventFilter(&refuser);
+		updates.checkAtStart();
+		QToolButton* button = updateButton(window);
+		TEST_ASSERT(button && button->isVisible());
+		if (!button)
+			return;
+		TEST_ASSERT(window.openProject(file));
+		AppSettingsStore& store = AppSettingsStore::instance();
+
+		// Cancel in the save prompt: no download.
+		TEST_ASSERT(edit(window));
+		bool seen = false;
+		answer("fileWorkflow.savePrompt", QMessageBox::Cancel, seen);
+		TEST_ASSERT(UnitTest::Gui::click(button));
+		TEST_ASSERT(seen);
+		TEST_ASSERT(fake->downloads.isEmpty());
+		TEST_ASSERT(store.updateReopenProject().isEmpty());
+		TEST_ASSERT(window.files().save());	// clean again
+
+		// The download cancelled with the Cancel button of its progress dialog.
+		TEST_ASSERT(UnitTest::Gui::click(button));
+		QWidget* progress = UnitTest::Gui::find<QWidget>(QStringLiteral("dialog.updateDownload"));
+		QPushButton* cancel = progress ? progress->findChild<QPushButton*>() : nullptr;
+		TEST_ASSERT(cancel != nullptr);
+		if (cancel)
+			TEST_ASSERT(UnitTest::Gui::click(cancel));
+		TEST_ASSERT(fake->pending.empty());
+		TEST_ASSERT(store.updateReopenProject().isEmpty());
+
+		// A failed download (the message box is answered).
+		TEST_ASSERT(UnitTest::Gui::click(button));
+		TEST_ASSERT(!fake->pending.empty());
+		answer("dialog.updateFailed", QMessageBox::Ok, seen);
+		if (!fake->pending.empty())
+		{
+			FakeFetcher::Download download = std::move(fake->pending.front());
+			fake->pending.erase(fake->pending.begin());
+			download.done(false, QStringLiteral("Host not found"));
+		}
+		TEST_ASSERT(seen);
+		TEST_ASSERT(store.updateReopenProject().isEmpty());
+
+		// A refused checksum.
+		answer("dialog.updateFailed", QMessageBox::Ok, seen);
+		TEST_ASSERT(UnitTest::Gui::click(button));
+		TEST_ASSERT(fake->finishDownload(fakeChecksum()));
+		TEST_ASSERT(fake->finishDownload(QByteArray("another installer")));
+		TEST_ASSERT(seen);
+		TEST_ASSERT(store.updateReopenProject().isEmpty());
+		TEST_COMPARE(launches, 0);
+
+		// A launch that fails clears the key it wrote.
+		launchResult = false;
+		answer("dialog.updateFailed", QMessageBox::Ok, seen);
+		TEST_ASSERT(UnitTest::Gui::click(button));
+		TEST_ASSERT(fake->finishDownload(fakeChecksum()));
+		TEST_ASSERT(fake->finishDownload(fakeInstaller()));
+		TEST_COMPARE(launches, 1);
+		TEST_ASSERT(seen);
+		TEST_ASSERT(store.updateReopenProject().isEmpty());
+		TEST_ASSERT(SettingsTestHelpers::settingsFile().value("updateState").toObject().value("reopenProject").toString().isEmpty());
+		TEST_COMPARE(refuser.closes, 0);
+		TEST_ASSERT(QApplication::activeModalWidget() == nullptr);
+		window.removeEventFilter(&refuser);
+		updates.setLauncher({});
+	}
+
+	// T-238: the start after an update opens the recorded file once; a missing file only clears the key (no dialog);
+	// a project of the command line wins and the key still goes.
+	TEST_FUNCTION(reopenAtStartOnce)
+	{
+		TEST_START;
+		using namespace FileWorkflowTestHelpers;
+		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
+		SettingsFolder settings;
+		QTemporaryDir temp;
+		TEST_ASSERT(temp.isValid());
+		const QString file = QDir(temp.path()).filePath(QStringLiteral("project.csim"));
+		TEST_ASSERT(saveLatchAs(file));
+		AppSettingsStore& store = AppSettingsStore::instance();
+
+		MainWindow window;
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
+		UpdateNotice& updates = window.updates();
+
+		// Nothing recorded: nothing happens.
+		TEST_ASSERT(!updates.reopenAtStart(false));
+		TEST_ASSERT(window.files().projectFile().isEmpty());
+
+		// Recorded: opened as Open does (locked, in the recent files), the key cleared, once only.
+		TEST_ASSERT(store.setUpdateReopenProject(file));
+		TEST_ASSERT(updates.reopenAtStart(false));
+		TEST_COMPARE(window.files().projectFile(), file);
+		TEST_ASSERT(!window.files().lockedFile().isEmpty());
+		TEST_ASSERT(store.updateReopenProject().isEmpty());
+		TEST_ASSERT(SettingsTestHelpers::settingsFile().value("updateState").toObject().value("reopenProject").toString().isEmpty());
+		TEST_ASSERT(!updates.reopenAtStart(false));
+		TEST_ASSERT(window.files().close());
+
+		// A project on the command line wins: nothing opened, the key cleared.
+		TEST_ASSERT(store.setUpdateReopenProject(file));
+		TEST_ASSERT(!updates.reopenAtStart(true));
+		TEST_ASSERT(window.files().projectFile().isEmpty());
+		TEST_ASSERT(store.updateReopenProject().isEmpty());
+
+		// A missing file: one log line, no dialog, the key cleared.
+		TEST_ASSERT(store.setUpdateReopenProject(QDir(temp.path()).filePath(QStringLiteral("gone.csim"))));
+		TEST_ASSERT(!updates.reopenAtStart(false));
+		TEST_ASSERT(QApplication::activeModalWidget() == nullptr);
+		TEST_ASSERT(window.files().projectFile().isEmpty());
+		TEST_ASSERT(store.updateReopenProject().isEmpty());
 	}
 };
 

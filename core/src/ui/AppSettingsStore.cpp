@@ -236,6 +236,7 @@ namespace CircuitSimulator
 			updates.add(updateCheck);
 			updates.add(updateRepository);
 			updateState.add(updateLastCheck);
+			updateState.add(updateReopenProject);
 			files.add(recentList);
 
 			general.setKey(QStringLiteral("general"));
@@ -318,6 +319,7 @@ namespace CircuitSimulator
 		AS::Setting updateCheck{ AppSettingsStore::tr("Check for updates at every start"), true };
 		AS::Setting updateRepository{ AppSettingsStore::tr("GitHub repository of the releases (owner/name)"), UpdateCheck::defaultRepository() };
 		AS::Setting updateLastCheck{ QStringLiteral("lastCheck"), QString() };	// ISO 8601, UTC; empty = never
+		AS::Setting updateReopenProject{ QStringLiteral("reopenProject"), QString() };	// T-238: a file; empty = none
 		// T-233: the wire styles per signal type.
 		WireStyleSettings bitStyle{ Keys::kBit, AppSettingsStore::tr("Bit signals"), defaultWireStyles().bit };
 		WireStyleSettings intStyle{ Keys::kInt, AppSettingsStore::tr("Integer signals"), defaultWireStyles().integer };
@@ -1041,6 +1043,19 @@ namespace CircuitSimulator
 			return;
 		m->updateLastCheck.setValue(text);
 		save();
+	}
+
+	QString AppSettingsStore::updateReopenProject() const
+	{
+		return m->updateReopenProject.getValue().toString();
+	}
+
+	bool AppSettingsStore::setUpdateReopenProject(const QString& file)
+	{
+		if (file == m->updateReopenProject.getValue().toString())
+			return true;
+		m->updateReopenProject.setValue(file);
+		return save();
 	}
 
 	bool AppSettingsStore::isUpdateCheckSetting(const QObject* setting) const

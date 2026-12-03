@@ -94,6 +94,8 @@ The app passes `/RELAUNCH` since T-237; an older app (0.6.x) does not, so its up
      the light and the dark theme. Its tooltip names the new and the installed version.
    - [ ] Click it: the save prompt (with changes), the progress window and the ring on the button, then the app closes,
      Setup runs without pages, and the new version starts by itself.
+   - [ ] With a saved project open (T-238): the relaunched version opens the same file. Start the app once more: it
+     starts without that project (the reopen happens once only).
    - [ ] Start the app again: the button stays hidden (up to date). Without network: no message, the button stays
      hidden.
 

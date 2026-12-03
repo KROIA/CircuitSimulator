@@ -63,6 +63,10 @@ namespace CircuitSimulator
 	//   AppMutex check finds it gone. The argument /RELAUNCH makes the installer start the new CircuitSim when it is
 	//   done (tools/installer/CircuitSimulator.iss, [Run]). A refused or failed download shows why in a message box
 	//   "dialog.updateFailed".
+	//   Reopen (T-238): just before the installer starts, the project's file (FileWorkflow::projectFile: the saved
+	//   file, also when the prompt discarded its changes; empty while untitled) is written to the setting
+	//   updateState/reopenProject (AppSettingsStore, saved at once); a launch that fails clears it again. Cancel, a
+	//   refused or a failed download write nothing. The next start calls reopenAtStart() once.
 	// A failed check shows nothing (one log line, UpdateChecker).
 	class CIRCUIT_SIMULATOR_API UpdateNotice : public QObject
 	{
@@ -84,6 +88,11 @@ namespace CircuitSimulator
 		void checkNow(const QString& repository = QString());
 		// The click on the notice (see above); nothing while no update is available.
 		void takeUpdate();
+		// T-238, at the app's start (main.cpp, after the recovery offer): reads and always clears
+		// updateState/reopenProject. Without a project on the command line (`commandLineProject` false) it opens the
+		// recorded file through FileWorkflow::open (as Open does); a missing or unreadable file gives one log line and
+		// no dialog. True when a file was opened.
+		bool reopenAtStart(bool commandLineProject);
 
 		// Tests: replace QProcess::startDetached and QDesktopServices::openUrl.
 		void setLauncher(Launcher launcher) { m_launcher = std::move(launcher); }

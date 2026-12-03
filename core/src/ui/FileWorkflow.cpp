@@ -559,6 +559,11 @@ namespace CircuitSimulator
 		return m_lock ? m_lock->file() : QString();
 	}
 
+	QString FileWorkflow::projectFile() const
+	{
+		return m_session.context().project.root.isNull() ? QString() : m_session.context().path;
+	}
+
 	QStringList FileWorkflow::recentFiles() const
 	{
 		return AppSettingsStore::instance().recentFiles();

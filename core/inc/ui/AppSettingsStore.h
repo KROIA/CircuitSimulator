@@ -52,7 +52,8 @@ namespace CircuitSimulator
 	//                 (the GitHub repository of the releases, "owner/name", default KROIA/CircuitSimulator; empty = the
 	//                 default)
 	//   updateState   lastCheck: the time of the last answered update check, ISO 8601 UTC (not shown in the dialog;
-	//                 information only since T-237, no daily limit any more)
+	//                 information only since T-237, no daily limit any more); reopenProject (T-238): the project file the
+	//                 update's relaunch opens once (written just before the installer starts, cleared at the next start)
 	//   scriptHost    userSettings: the ScriptHost user settings of the Scripts panel's engine (T-206; not shown)
 	//   window        geometry and state of the main window (base64), the component browser's collapsed sections
 	//                 (componentBrowserCollapsed, keys joined by ';'; not shown in the dialog)
@@ -205,6 +206,10 @@ namespace CircuitSimulator
 		// Invalid when there was no check yet.
 		QDateTime updateLastCheck() const;
 		void setUpdateLastCheck(const QDateTime& when);
+		// T-238: the project file the app opens at its next start after an update (UpdateNotice); empty = none. The
+		// setter saves at once and returns false when settings.json could not be written.
+		QString updateReopenProject() const;
+		bool setUpdateReopenProject(const QString& file);
 		// True when `setting` is the update check checkbox or the repository (the settings dialog adds "Check now").
 		bool isUpdateCheckSetting(const QObject* setting) const;
 		bool isUpdateRepositorySetting(const QObject* setting) const;

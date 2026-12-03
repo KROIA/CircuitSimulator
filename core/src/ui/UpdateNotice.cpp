@@ -9,6 +9,7 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QNetworkAccessManager>
@@ -31,6 +32,20 @@ namespace CircuitSimulator
 		constexpr int kJsonTimeoutMs = 30000;
 		constexpr int kDownloadTimeoutMs = 60000;	// without data
 		constexpr int kButtonIconSize = 18;
+
+		// One log line (the app's log file); never a dialog.
+		void logLine(const QString& text, bool warning)
+		{
+#if LOGGER_LIBRARY_AVAILABLE == 1
+			if (warning)
+				Logger::logWarning(text.toStdString());
+			else
+				Logger::logInfo(text.toStdString());
+#else
+			CS_UNUSED(text);
+			CS_UNUSED(warning);
+#endif
+		}
 
 		// The button's green: readable on the light and the dark theme's window colour, with a white arrow on it.
 		QColor updateGreen(int alpha = 255)
@@ -325,6 +340,28 @@ namespace CircuitSimulator
 		m_checker->apply(downloadFolder());
 	}
 
+	bool UpdateNotice::reopenAtStart(bool commandLineProject)
+	{
+		AppSettingsStore& settings = AppSettingsStore::instance();
+		const QString file = settings.updateReopenProject();
+		if (file.isEmpty())
+			return false;
+		settings.setUpdateReopenProject(QString());	// once only, whatever happens next
+		if (commandLineProject)
+		{
+			logLine(QStringLiteral("Update: the project of the command line is opened instead of %1").arg(QDir::toNativeSeparators(file)), false);
+			return false;
+		}
+		const QFileInfo info(file);
+		if (!info.isFile() || !info.isReadable())
+		{
+			logLine(QStringLiteral("Update: the project %1 to reopen is missing or unreadable").arg(QDir::toNativeSeparators(file)), true);
+			return false;
+		}
+		logLine(QStringLiteral("Update: reopening %1").arg(QDir::toNativeSeparators(file)), false);
+		return m_files.open(file);
+	}
+
 	void UpdateNotice::closeProgress()
 	{
 		if (m_progress)
@@ -349,9 +386,15 @@ namespace CircuitSimulator
 		closeProgress();
 		resetButton();
 		const QString program = QDir::toNativeSeparators(path);
+		// T-238: the file the relaunched app opens, on disk before the installer starts (it may stop this process).
+		AppSettingsStore& settings = AppSettingsStore::instance();
+		const QString reopen = m_files.projectFile();
+		if (!settings.setUpdateReopenProject(reopen))
+			logLine(QStringLiteral("Update: could not record the project to reopen (%1)").arg(QDir::toNativeSeparators(reopen)), true);
 		const bool started = m_launcher ? m_launcher(program, installerArguments()) : QProcess::startDetached(program, installerArguments());
 		if (!started)
 		{
+			settings.setUpdateReopenProject(QString());
 			showFailure(tr("The installer %1 could not be started.").arg(program));
 			return;
 		}
