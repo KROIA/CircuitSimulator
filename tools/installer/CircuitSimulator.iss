@@ -34,7 +34,16 @@
 ;
 ; Update check (T-223): the installed app downloads CircuitSim-Setup-<version>.exe of the latest GitHub release, checks
 ; it against CircuitSim-Setup-<version>.exe.sha256 (make_installer.bat writes it next to the Setup) and runs it with
-; /SILENT /CLOSEAPPLICATIONS, then quits. The TLS backend tls\qschannelbackend.dll comes with the portable folder.
+; /SILENT /CLOSEAPPLICATIONS /RELAUNCH, then quits. The TLS backend tls\qschannelbackend.dll comes with the portable
+; folder.
+;
+; Relaunch (T-237): /RELAUNCH is this Setup's own switch (Setup ignores switches it does not know; the [Code] function
+; RelaunchRequested looks for it). With it, the second [Run] entry (no postinstall flag) starts the new CircuitSim.exe
+; once the files are installed, also in silent mode (no skipifsilent), without waiting (nowait), as the user who
+; started Setup (runasoriginaluser: not elevated after an all-users install). Without it nothing starts by itself: an
+; interactive install keeps the unticked "Launch Circuit Simulator" box of its last page, a silent install starts
+; nothing. RestartApplications is not used for this: the app quits by itself before Setup runs, so the Restart Manager
+; has nothing to restart, and it would act on interactive installs too.
 ;
 ; Silent install: /VERYSILENT /SUPPRESSMSGBOXES [/CURRENTUSER | /ALLUSERS] [/DIR="<program folder>"]
 ;   [/TASKS="desktopicon,assoc"] [/NOICONS] [/DATAFOLDER="<data folder>"]. /DATAFOLDER overrides the default of the
@@ -174,6 +183,8 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent unchecked
+; T-237: the app's update (/RELAUNCH, see the top) starts the new version again.
+Filename: "{app}\{#AppExe}"; Flags: nowait runasoriginaluser; Check: RelaunchRequested
 
 [Code]
 var
@@ -200,6 +211,20 @@ begin
 		CustomMessage('DataFolderDescription'), CustomMessage('DataFolderText'), False, '');
 	DataFolderPage.Add('');
 	DataFolderPage.Values[0] := DefaultDataFolder();
+end;
+
+// T-237: /RELAUNCH on the command line (the app's update passes it): start the app again when the install is done.
+function RelaunchRequested(): Boolean;
+var
+	I: Integer;
+begin
+	Result := False;
+	for I := 1 to ParamCount do
+		if CompareText(ParamStr(I), '/RELAUNCH') = 0 then
+		begin
+			Result := True;
+			Exit;
+		end;
 end;
 
 function GetDataFolder(Param: String): String;

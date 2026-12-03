@@ -22,10 +22,9 @@ namespace CircuitSimulator
 		AppArguments result;
 		if (options.hasArgument("profile"))
 		{
-			// A copy: keep it alive while reading. The parser splits values at its separator, so join them back.
-			const CommandLineParser::Argument profile = options.getArgument("profile");
+			// The parser splits values at its separator, so join them back.
 			QStringList parts;
-			for (const std::string& part : profile.getValues())
+			for (const std::string& part : options.getArgument("profile").getValues())	// by value on a temporary
 				parts.append(QString::fromStdString(part));
 			result.profile = parts.join(QString::fromStdString(CommandLineParser::Argument::getValueListSeparator()));
 		}

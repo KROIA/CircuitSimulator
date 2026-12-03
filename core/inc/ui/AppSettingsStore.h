@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CircuitSimulator_base.h"
+#include "render/WireStyles.h"
 #include <QByteArray>
 #include <QDateTime>
 #include <QJsonObject>
@@ -18,6 +19,12 @@
 #include <utility>
 #include <vector>
 
+namespace AppSettings
+{
+	class ISetting;
+	class SettingsGroup;
+}
+
 namespace CircuitSimulator
 {
 	// The application settings, through the user's AppSettings library.
@@ -29,6 +36,10 @@ namespace CircuitSimulator
 	//                 dataFolder (the user's choice of the user data folder, T-147: empty = the default; passed to
 	//                 AppFolders::setUserDataChoice, where it comes before the portable `Data` folder and the registry)
 	//   appearance    theme (system | light | dark), uiScale (percent; QT_SCALE_FACTOR at the next start)
+	//   wireStyles    the styles of typed logic wires (T-233, D-072), per signal type bit, int and real: <type>.colour
+	//                 ("#rrggbb"; empty = the theme's colour of the type), <type>.width (pixels at 100 %, 0.5 to 6),
+	//                 <type>.pattern (solid | dash | dot | dashDot); applied to the renderer at once (setWireStyles in
+	//                 render/WireStyles.h) and announced by wireStylesChanged
 	//   language      language (de | en; at the next start)
 	//   navigation    the block navigation commands (T-094) view.up, view.down, view.back, view.forward: per command its
 	//                 key (key = command id; the command's shortcut, kept here instead of in shortcuts), a second key
@@ -37,9 +48,12 @@ namespace CircuitSimulator
 	//   partShortcuts one key sequence per part of the standard library, key = definition id without braces
 	//   libraries     libraryFolders (the folders whose .csim files the component browser offers as libraries, T-083)
 	//   scripts       no rows: the settings dialog shows the script settings there (T-206; ScriptHost's ScriptsWidget)
-	//   updates       checkForUpdates (bool, default true: the daily update check, T-223), repository (the GitHub
-	//                 repository of the releases, "owner/name", default KROIA/CircuitSimulator; empty = the default)
-	//   updateState   lastCheck: the time of the last answered update check, ISO 8601 UTC (not shown in the dialog)
+	//   updates       checkForUpdates (bool, default true: the update check at every start, T-223, T-237), repository
+	//                 (the GitHub repository of the releases, "owner/name", default KROIA/CircuitSimulator; empty = the
+	//                 default)
+	//   updateState   lastCheck: the time of the last answered update check, ISO 8601 UTC (not shown in the dialog;
+	//                 information only since T-237, no daily limit any more); reopenProject (T-238): the project file the
+	//                 update's relaunch opens once (written just before the installer starts, cleared at the next start)
 	//   scriptHost    userSettings: the ScriptHost user settings of the Scripts panel's engine (T-206; not shown)
 	//   window        geometry and state of the main window (base64), the component browser's collapsed sections
 	//                 (componentBrowserCollapsed, keys joined by ';'; not shown in the dialog)
@@ -47,8 +61,9 @@ namespace CircuitSimulator
 	//   other instances do not lose each other's entries.
 	// - `viewState.json`: the open sheet tabs per project id (04 section 9: view state is never in the project file),
 	//   read again before each change like the recent files.
-	// The files use stable keys; the dialog shows translated names (they are swapped in around each save and load).
-	// Choice values (theme, uiScale, language) and mouse buttons are stored as their stable value too.
+	// The files use stable keys (the AppSettings keys); the dialog shows translated names. The choices (theme, uiScale,
+	// language) are AppSettings selections, which store their stable value; the mouse buttons are stored as their stable
+	// value too (swapped in around each save and load). The settings dialog shows the groups of dialogGroups().
 	// Shortcuts: the defaults come from the registry (ActionHub registers the commands) and from
 	// PlaceTool::defaultPartShortcuts (PlaceTool registers the parts). Two entries clash when they have the same key
 	// sequence and can be active in the same mode (edit or simulation; parts are edit mode): the dialog refuses to
@@ -95,6 +110,9 @@ namespace CircuitSimulator
 		QString folder() const { return m_directory; }
 		// Writes settings.json; false when it could not be written.
 		bool save();
+		// The groups the settings dialog shows, in its order: general to updates (not window, scriptHost, updateState
+		// and the recent files).
+		std::vector<AppSettings::SettingsGroup*> dialogGroups() const;
 
 		int undoLimit() const;
 		int autosaveMinutes() const;
@@ -110,6 +128,17 @@ namespace CircuitSimulator
 		int uiScalePercent() const;
 		// de | en
 		QString language() const;
+		// The styles of typed logic wires (T-233): an invalid colour = the theme's. A colour text that is not "#rrggbb" reads
+		// as the theme's, a width is limited to WireStyle::kMinWidth .. kMaxWidth, an unknown pattern reads as the
+		// default's. setWireStyles saves at once.
+		WireStyles wireStyles() const;
+		void setWireStyles(const WireStyles& styles);
+		// True when `setting` is the colour of a wire style (the settings dialog adds its colour button); its signal
+		// type (bit, int, real) in `type`.
+		bool isWireColourSetting(const QObject* setting, QString* type = nullptr) const;
+		// "#rrggbb" (any case): a colour the settings take.
+		static bool isColourText(const QString& text);
+
 		// The library folders (T-083), as entered; empty entries left out. setLibraryFolders saves at once.
 		QStringList libraryFolders() const;
 		void setLibraryFolders(const QStringList& folders);
@@ -177,6 +206,10 @@ namespace CircuitSimulator
 		// Invalid when there was no check yet.
 		QDateTime updateLastCheck() const;
 		void setUpdateLastCheck(const QDateTime& when);
+		// T-238: the project file the app opens at its next start after an update (UpdateNotice); empty = none. The
+		// setter saves at once and returns false when settings.json could not be written.
+		QString updateReopenProject() const;
+		bool setUpdateReopenProject(const QString& file);
 		// True when `setting` is the update check checkbox or the repository (the settings dialog adds "Check now").
 		bool isUpdateCheckSetting(const QObject* setting) const;
 		bool isUpdateRepositorySetting(const QObject* setting) const;
@@ -202,6 +235,8 @@ namespace CircuitSimulator
 		void autosaveMinutesChanged(int minutes);
 		// system | light | dark; AppTheme applies it.
 		void themeChanged(const QString& theme);
+		// The wire styles changed (T-233); the renderer's (currentWireStyles()) are set already.
+		void wireStylesChanged();
 		void libraryFoldersChanged(const QStringList& folders);
 		void dataFolderChanged(const QString& folder);
 		void updateCheckChanged(bool enabled);
@@ -222,8 +257,10 @@ namespace CircuitSimulator
 		// default back, unless that clashes too. The file follows with the next save.
 		void resetClashingPartKeys();
 		void emitAll();
+		// Sets the renderer's wire styles from the settings and emits wireStylesChanged.
+		void applyWireStyles();
 		// Calls `changed` when the setting's value changes, except while loading, saving or switching.
-		void watch(QObject* setting, std::function<void()> changed);
+		void watch(AppSettings::ISetting* setting, std::function<void()> changed);
 		std::unique_ptr<Impl> m;
 		std::map<QObject*, std::function<void()>> m_watched;
 		QString m_directory;

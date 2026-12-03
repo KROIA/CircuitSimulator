@@ -77,7 +77,7 @@ With the compact layout you can also switch on the **Header strip**: a strip 10 
 
 The strips are not part of the drawing area: the zones (columns and rows) divide only the area between them, and nothing can be placed on them. With ISO and None the drawing area is the whole frame.
 
-New projects start with the compact layout. Projects saved before this version open with the ISO 7200 layout, as before, and stay unchanged when saved. Printing and the PDF, SVG and PNG export draw the same layout as the screen. Report pages (BOM, wire list) use the project's layout.
+New projects and the examples use the compact layout. Projects saved before this version open with the ISO 7200 layout, as before, and stay unchanged when saved. Printing and the PDF, SVG and PNG export draw the same layout as the screen. Report pages (BOM, wire list) use the project's layout.
 
 ### Drawing on a sheet
 
@@ -103,6 +103,8 @@ Press **R** to turn the label before you place it. Esc or a right-click returns 
 To change a label later:
 - Double-click it, or select it and press F2, to edit its name in place.
 - In the Properties panel, select a label to change its name, its **Kind** (net label, page reference, potential) and its **Rotation**.
+
+To watch a logic net over time, right-click the label (or any wire of the net) → **Add @NAME to Scope**; the Scope lane follows the net when you rename the label (see *Simulation → Scope and timing diagram*).
 
 The names are case-sensitive: `L+` and `l+` are two different nets. Potentials join only within the same domain, so an electrical PE and a pneumatic PE stay apart.
 

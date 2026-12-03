@@ -69,7 +69,7 @@ namespace CircuitSimulator
 		// (sources, switches and pushbuttons, contactors and relays, loads, transformers; others after them by key),
 		// within a category in the web app's order (contactors and relays: coil, main contacts, aux contacts, timers).
 		// Contact variants (Definition::variantOf, T-162) are not listed: they are reached through the part's contact
-		// count; logic variants (gates with 3 or 4 inputs, the clock with enable; T-198) are. The logic library's
+		// count; logic variants (the clock with enable, T-198; a gate variant a project embeds from before T-234) are. The logic library's
 		// categories (logic.gates "Gates", logic.operate "Operating and display") follow the electrical ones. Object
 		// name "tool.place.<definition id without braces>", text the part name in the UI language, icon a thumbnail of
 		// its symbol (renderThumbnail, in the dark or light theme as the palette is), shortcut: the part's setting in

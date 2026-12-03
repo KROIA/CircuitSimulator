@@ -109,8 +109,9 @@ private:
 			if (!part)
 				continue;
 			TEST_ASSERT(part->variantOf.isNull());
-			// Pushbutton operator to SN EN 60617 (T-189), the tag left of the symbol (T-216), the mirror below left (T-224).
-			TEST_COMPARE(part->revision, QByteArray(base).startsWith("pb_") ? 6 : 5);
+			// Pushbutton operator to SN EN 60617 (T-189), the tag left of the symbol (T-216), the mirror below left (T-224);
+			// the NC parts one more for the blade crossing the fixed contact (T-230).
+			TEST_COMPARE(part->revision, (QByteArray(base).startsWith("pb_") ? 6 : 5) + (QByteArray(base).endsWith("_nc") ? 1 : 0));
 			for (const ParameterDecl& parameter : part->parameters)
 				TEST_ASSERT_M(parameter.key != Keys::kNormallyOpen || parameter.exposure == Exposure::Hidden, base);
 			const std::vector<ContactVariant> variants = contactVariants(empty, libraries, *part);

@@ -1,0 +1,257 @@
+[
+  {
+    "html_url": "https://github.com/KROIA/CircuitSimulator/releases/tag/v0.8.0-rc1",
+    "tag_name": "v0.8.0-rc1",
+    "name": "Circuit Simulator 0.8.0-rc1",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-12-28T10:31:02Z",
+    "assets": [
+      {
+        "name": "CircuitSim-Setup-0.8.0-rc1.exe",
+        "size": 31457280,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.8.0-rc1/CircuitSim-Setup-0.8.0-rc1.exe"
+      },
+      {
+        "name": "CircuitSim-Setup-0.8.0-rc1.exe.sha256",
+        "size": 93,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.8.0-rc1/CircuitSim-Setup-0.8.0-rc1.exe.sha256"
+      },
+      {
+        "name": "changelog.json",
+        "size": 4096,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.8.0-rc1/changelog.json"
+      }
+    ],
+    "body": "Release candidate."
+  },
+  {
+    "html_url": "https://github.com/KROIA/CircuitSimulator/releases/tag/v0.7.2",
+    "tag_name": "v0.7.2",
+    "name": "Circuit Simulator 0.7.2",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-12-27T10:31:02Z",
+    "assets": [
+      {
+        "name": "CircuitSim-Setup-0.7.2.exe",
+        "size": 31457280,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.2/CircuitSim-Setup-0.7.2.exe"
+      },
+      {
+        "name": "CircuitSim-Setup-0.7.2.exe.sha256",
+        "size": 93,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.2/CircuitSim-Setup-0.7.2.exe.sha256"
+      },
+      {
+        "name": "changelog.json",
+        "size": 4096,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.2/changelog.json"
+      }
+    ],
+    "body": "Newer than the newest known."
+  },
+  {
+    "html_url": "https://github.com/KROIA/CircuitSimulator/releases/tag/v0.7.1",
+    "tag_name": "v0.7.1",
+    "name": "Circuit Simulator 0.7.1",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-12-20T10:31:02Z",
+    "assets": [
+      {
+        "name": "CircuitSim-Setup-0.7.1.exe",
+        "size": 31457280,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.1/CircuitSim-Setup-0.7.1.exe"
+      },
+      {
+        "name": "CircuitSim-Setup-0.7.1.exe.sha256",
+        "size": 93,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.1/CircuitSim-Setup-0.7.1.exe.sha256"
+      },
+      {
+        "name": "changelog.json",
+        "size": 4096,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.1/changelog.json"
+      }
+    ],
+    "body": "Release notes of 0.7.1."
+  },
+  {
+    "html_url": "https://github.com/KROIA/CircuitSimulator/releases/tag/v0.7.5",
+    "tag_name": "v0.7.5",
+    "name": "Circuit Simulator 0.7.5",
+    "draft": true,
+    "prerelease": false,
+    "published_at": null,
+    "assets": [
+      {
+        "name": "CircuitSim-Setup-0.7.5.exe",
+        "size": 31457280,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.5/CircuitSim-Setup-0.7.5.exe"
+      },
+      {
+        "name": "CircuitSim-Setup-0.7.5.exe.sha256",
+        "size": 93,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.5/CircuitSim-Setup-0.7.5.exe.sha256"
+      },
+      {
+        "name": "changelog.json",
+        "size": 4096,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.5/changelog.json"
+      }
+    ],
+    "body": "A draft."
+  },
+  {
+    "html_url": "https://github.com/KROIA/CircuitSimulator/releases/tag/v0.7.0",
+    "tag_name": "v0.7.0",
+    "name": "Circuit Simulator 0.7.0",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-12-05T10:31:02Z",
+    "assets": [
+      {
+        "name": "CircuitSim-Setup-0.7.0.exe",
+        "size": 31457280,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.0/CircuitSim-Setup-0.7.0.exe"
+      },
+      {
+        "name": "CircuitSim-Setup-0.7.0.exe.sha256",
+        "size": 93,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.0/CircuitSim-Setup-0.7.0.exe.sha256"
+      },
+      {
+        "name": "changelog.json",
+        "size": 4096,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.7.0/changelog.json"
+      }
+    ],
+    "body": "Release notes of 0.7.0."
+  },
+  {
+    "html_url": "https://github.com/KROIA/CircuitSimulator/releases/tag/v0.6.9",
+    "tag_name": "v0.6.9",
+    "name": "Circuit Simulator 0.6.9",
+    "draft": false,
+    "prerelease": true,
+    "published_at": "2026-12-04T10:31:02Z",
+    "assets": [
+      {
+        "name": "CircuitSim-Setup-0.6.9.exe",
+        "size": 31457280,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.9/CircuitSim-Setup-0.6.9.exe"
+      },
+      {
+        "name": "CircuitSim-Setup-0.6.9.exe.sha256",
+        "size": 93,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.9/CircuitSim-Setup-0.6.9.exe.sha256"
+      },
+      {
+        "name": "changelog.json",
+        "size": 4096,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.9/changelog.json"
+      }
+    ],
+    "body": "A pre-release."
+  },
+  {
+    "html_url": "https://github.com/KROIA/CircuitSimulator/releases/tag/v0.6.2",
+    "tag_name": "v0.6.2",
+    "name": "Circuit Simulator 0.6.2",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-12-02T10:31:02Z",
+    "assets": [
+      {
+        "name": "CircuitSim-Setup-0.6.2.exe",
+        "size": 31457280,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.2/CircuitSim-Setup-0.6.2.exe"
+      },
+      {
+        "name": "CircuitSim-Setup-0.6.2.exe.sha256",
+        "size": 93,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.2/CircuitSim-Setup-0.6.2.exe.sha256"
+      },
+      {
+        "name": "changelog.json",
+        "size": 4096,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.2/changelog.json"
+      }
+    ],
+    "body": "Fixes for 0.6.1:\n- the scope keeps its lanes\n- faster start"
+  },
+  {
+    "html_url": "https://github.com/KROIA/CircuitSimulator/releases/tag/v0.6.1",
+    "tag_name": "v0.6.1",
+    "name": "Circuit Simulator 0.6.1",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-30T10:31:02Z",
+    "assets": [
+      {
+        "name": "CircuitSim-Setup-0.6.1.exe",
+        "size": 31457280,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.1/CircuitSim-Setup-0.6.1.exe"
+      },
+      {
+        "name": "CircuitSim-Setup-0.6.1.exe.sha256",
+        "size": 93,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.1/CircuitSim-Setup-0.6.1.exe.sha256"
+      }
+    ],
+    "body": "Release notes of 0.6.1 (no changelog.json)."
+  },
+  {
+    "html_url": "https://github.com/KROIA/CircuitSimulator/releases/tag/v0.6.0",
+    "tag_name": "v0.6.0",
+    "name": "Circuit Simulator 0.6.0",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-25T10:31:02Z",
+    "assets": [
+      {
+        "name": "CircuitSim-Setup-0.6.0.exe",
+        "size": 31457280,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.0/CircuitSim-Setup-0.6.0.exe"
+      },
+      {
+        "name": "CircuitSim-Setup-0.6.0.exe.sha256",
+        "size": 93,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.0/CircuitSim-Setup-0.6.0.exe.sha256"
+      },
+      {
+        "name": "changelog.json",
+        "size": 4096,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.6.0/changelog.json"
+      }
+    ],
+    "body": "Release notes of 0.6.0."
+  },
+  {
+    "html_url": "https://github.com/KROIA/CircuitSimulator/releases/tag/v0.5.0",
+    "tag_name": "v0.5.0",
+    "name": "Circuit Simulator 0.5.0",
+    "draft": false,
+    "prerelease": false,
+    "published_at": "2026-11-01T10:31:02Z",
+    "assets": [
+      {
+        "name": "CircuitSim-Setup-0.5.0.exe",
+        "size": 31457280,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.5.0/CircuitSim-Setup-0.5.0.exe"
+      },
+      {
+        "name": "CircuitSim-Setup-0.5.0.exe.sha256",
+        "size": 93,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.5.0/CircuitSim-Setup-0.5.0.exe.sha256"
+      },
+      {
+        "name": "changelog.json",
+        "size": 4096,
+        "browser_download_url": "https://github.com/KROIA/CircuitSimulator/releases/download/v0.5.0/changelog.json"
+      }
+    ],
+    "body": "Release notes of 0.5.0."
+  }
+]

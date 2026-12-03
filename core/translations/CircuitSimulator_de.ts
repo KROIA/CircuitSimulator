@@ -58,6 +58,34 @@
 <context>
     <name>CircuitSimulator::AppSettingsStore</name>
     <message>
+        <source>Solid</source>
+        <translation>Durchgezogen</translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation>Gestrichelt</translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation>Gepunktet</translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation>Strichpunktiert</translation>
+    </message>
+    <message>
+        <source>%1: colour (#rrggbb; empty = the theme&apos;s colour)</source>
+        <translation>%1: Farbe (#rrggbb; leer = Farbe des Farbschemas)</translation>
+    </message>
+    <message>
+        <source>%1: line width in pixels at 100 %</source>
+        <translation>%1: Linienbreite in Pixeln bei 100 %</translation>
+    </message>
+    <message>
+        <source>%1: line pattern</source>
+        <translation>%1: Linienmuster</translation>
+    </message>
+    <message>
         <source>System</source>
         <translation>System</translation>
     </message>
@@ -76,6 +104,10 @@
     <message>
         <source>Appearance</source>
         <translation>Darstellung</translation>
+    </message>
+    <message>
+        <source>Wire styles</source>
+        <translation>Leitungsstile</translation>
     </message>
     <message>
         <source>Language</source>
@@ -130,12 +162,24 @@
         <translation>Bibliotheksordner</translation>
     </message>
     <message>
-        <source>Check for updates once a day</source>
-        <translation>Einmal täglich nach Aktualisierungen suchen</translation>
+        <source>Check for updates at every start</source>
+        <translation>Bei jedem Start nach Aktualisierungen suchen</translation>
     </message>
     <message>
         <source>GitHub repository of the releases (owner/name)</source>
         <translation>GitHub-Repository der Releases (Besitzer/Name)</translation>
+    </message>
+    <message>
+        <source>Bit signals</source>
+        <translation>Bit-Signale</translation>
+    </message>
+    <message>
+        <source>Integer signals</source>
+        <translation>Ganzzahl-Signale</translation>
+    </message>
+    <message>
+        <source>Real signals</source>
+        <translation>Gleitkommazahl-Signale</translation>
     </message>
     <message>
         <source>The number of undo steps must be between 0 and %1.</source>
@@ -152,6 +196,14 @@
     <message>
         <source>The repository must be given as owner/name, such as %1.</source>
         <translation>Das Repository muss als Besitzer/Name angegeben werden, zum Beispiel %1.</translation>
+    </message>
+    <message>
+        <source>A wire colour must be given as #rrggbb, such as #1a73e8, or left empty for the theme&apos;s colour.</source>
+        <translation>Eine Leitungsfarbe ist als #rrggbb anzugeben, etwa #1a73e8, oder leer zu lassen für die Farbe des Farbschemas.</translation>
+    </message>
+    <message>
+        <source>A wire width must be between %1 and %2 pixels.</source>
+        <translation>Eine Leitungsbreite muss zwischen %1 und %2 Pixeln liegen.</translation>
     </message>
     <message>
         <source>%1 (%2)</source>
@@ -481,6 +533,192 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::CentreViews</name>
+    <message>
+        <source>Sheet</source>
+        <translation>Blatt</translation>
+    </message>
+    <message>
+        <source>Sheet %1</source>
+        <translation>Blatt %1</translation>
+    </message>
+    <message>
+        <source>%1 / %2</source>
+        <translation>%1 / %2</translation>
+    </message>
+    <message>
+        <source>Appearance: %1</source>
+        <translation>Darstellung: %1</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ChangelogDialog</name>
+    <message>
+        <source>New features</source>
+        <translation>Neue Funktionen</translation>
+    </message>
+    <message>
+        <source>User interface</source>
+        <translation>Benutzeroberfläche</translation>
+    </message>
+    <message>
+        <source>Files &amp; examples</source>
+        <translation>Dateien &amp; Beispiele</translation>
+    </message>
+    <message>
+        <source>Bug fixes</source>
+        <translation>Fehlerbehebungen</translation>
+    </message>
+    <message>
+        <source>Module · %1</source>
+        <translation>Modul · %1</translation>
+    </message>
+    <message>
+        <source>Electrical</source>
+        <translation>Elektrik</translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation>Logik</translation>
+    </message>
+    <message>
+        <source>Pneumatics</source>
+        <translation>Pneumatik</translation>
+    </message>
+    <message>
+        <source>What&apos;s new — Circuit Simulator</source>
+        <translation>Neuerungen — Circuit Simulator</translation>
+    </message>
+    <message>
+        <source>%1 installed</source>
+        <translation>%1 installiert</translation>
+    </message>
+    <message>
+        <source>%1 newest</source>
+        <translation>%1 neueste</translation>
+    </message>
+    <message>
+        <source>Search changes</source>
+        <translation>Änderungen suchen</translation>
+    </message>
+    <message>
+        <source>No change matches the filter.</source>
+        <translation>Keine Änderung passt zum Filter.</translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation>neu</translation>
+    </message>
+    <message>
+        <source>improved</source>
+        <translation>verbessert</translation>
+    </message>
+    <message>
+        <source>fixed</source>
+        <translation>behoben</translation>
+    </message>
+    <message>
+        <source>changed behaviour</source>
+        <translation>geändertes Verhalten</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Schließen</translation>
+    </message>
+    <message>
+        <source>Download and install %1</source>
+        <translation>%1 herunterladen und installieren</translation>
+    </message>
+    <message>
+        <source>Version %1 is available</source>
+        <translation>Version %1 ist verfügbar</translation>
+    </message>
+    <message>
+        <source>Loading the changes from GitHub Releases...</source>
+        <translation>Die Änderungen werden von GitHub Releases geladen...</translation>
+    </message>
+    <message>
+        <source>Loading changes...</source>
+        <translation>Änderungen werden geladen...</translation>
+    </message>
+    <message>
+        <source>The list of changes could not be loaded.</source>
+        <translation>Die Liste der Änderungen konnte nicht geladen werden.</translation>
+    </message>
+    <message>
+        <source>The list of changes could not be loaded from GitHub Releases. Check the connection and open this window again.</source>
+        <translation>Die Liste der Änderungen konnte nicht von GitHub Releases geladen werden. Prüfen Sie die Verbindung und öffnen Sie dieses Fenster erneut.</translation>
+    </message>
+    <message>
+        <source>patch</source>
+        <translation>Patch</translation>
+    </message>
+    <message>
+        <source>feature release</source>
+        <translation>Funktionsversion</translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation>Version %1</translation>
+    </message>
+    <message>
+        <source>No release notes.</source>
+        <translation>Keine Versionshinweise.</translation>
+    </message>
+    <message>
+        <source>No changes shown for this version</source>
+        <translation>Für diese Version werden keine Änderungen angezeigt</translation>
+    </message>
+    <message>
+        <source>No release notes were found.</source>
+        <translation>Keine Versionshinweise gefunden.</translation>
+    </message>
+    <message>
+        <source>No release notes were found for the versions after %1.</source>
+        <translation>Für die Versionen nach %1 wurden keine Versionshinweise gefunden.</translation>
+    </message>
+    <message>
+        <source>1 new version since yours</source>
+        <translation>1 neue Version seit Ihrer</translation>
+    </message>
+    <message>
+        <source>%1 new versions since yours</source>
+        <translation>%1 neue Versionen seit Ihrer</translation>
+    </message>
+    <message>
+        <source>1 change · from GitHub Releases</source>
+        <translation>1 Änderung · von GitHub Releases</translation>
+    </message>
+    <message>
+        <source>%1 changes · from GitHub Releases</source>
+        <translation>%1 Änderungen · von GitHub Releases</translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation>Alle</translation>
+    </message>
+    <message>
+        <source>1 change</source>
+        <translation>1 Änderung</translation>
+    </message>
+    <message>
+        <source>%1 changes</source>
+        <translation>%1 Änderungen</translation>
+    </message>
+    <message>
+        <source>release notes</source>
+        <translation>Versionshinweise</translation>
+    </message>
+    <message>
+        <source>installed</source>
+        <translation>installiert</translation>
+    </message>
+    <message>
+        <source>+%1 more · show all</source>
+        <translation>+%1 weitere · alle zeigen</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::CommandPalette</name>
     <message>
         <source>Command; @ device tag; + library part</source>
@@ -544,6 +782,10 @@
     <message>
         <source>Click or drag onto the sheet.</source>
         <translation>Anklicken oder auf das Blatt ziehen.</translation>
+    </message>
+    <message>
+        <source>Signal preview (inputs above, outputs below):</source>
+        <translation>Signalvorschau (Eingänge oben, Ausgänge unten):</translation>
     </message>
     <message>
         <source>Edit Symbol</source>
@@ -1095,63 +1337,7 @@
     </message>
 </context>
 <context>
-    <name>CircuitSimulator::MainWindow</name>
-    <message>
-        <source>Library</source>
-        <translation>Bibliothek</translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation>Eigenschaften</translation>
-    </message>
-    <message>
-        <source>Component Browser</source>
-        <translation>Bauteilbrowser</translation>
-    </message>
-    <message>
-        <source>Messages</source>
-        <translation>Meldungen</translation>
-    </message>
-    <message>
-        <source>Pages</source>
-        <translation>Seiten</translation>
-    </message>
-    <message>
-        <source>Scope</source>
-        <translation>Oszilloskop</translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation>Skripte</translation>
-    </message>
-    <message>
-        <source>Tests</source>
-        <translation>Tests</translation>
-    </message>
-    <message>
-        <source>Phasors</source>
-        <translation>Zeiger</translation>
-    </message>
-    <message>
-        <source>%1 failed</source>
-        <translation>%1 fehlgeschlagen</translation>
-    </message>
-    <message>
-        <source>This panel is not available yet.</source>
-        <translation>Dieser Bereich ist noch nicht verfügbar.</translation>
-    </message>
-    <message>
-        <source>Create Block from Selection</source>
-        <translation>Block aus Auswahl erstellen</translation>
-    </message>
-    <message>
-        <source>New Block</source>
-        <translation>Neuer Block</translation>
-    </message>
-    <message>
-        <source>Goes back to the state at %1 s</source>
-        <translation>Zurück zum Zustand bei %1 s</translation>
-    </message>
+    <name>CircuitSimulator::MainRibbon</name>
     <message>
         <source>Ribbon</source>
         <translation>Menüband</translation>
@@ -1163,6 +1349,10 @@
     <message>
         <source>Project</source>
         <translation>Projekt</translation>
+    </message>
+    <message>
+        <source>Output</source>
+        <translation>Ausgabe</translation>
     </message>
     <message>
         <source>Settings</source>
@@ -1217,6 +1407,10 @@
         <translation>Block</translation>
     </message>
     <message>
+        <source>Sheet</source>
+        <translation>Blatt</translation>
+    </message>
+    <message>
         <source>Labels</source>
         <translation>Netznamen</translation>
     </message>
@@ -1245,6 +1439,10 @@
         <translation>Fenster</translation>
     </message>
     <message>
+        <source>Pages</source>
+        <translation>Seiten</translation>
+    </message>
+    <message>
         <source>Panels</source>
         <translation>Bereiche</translation>
     </message>
@@ -1265,6 +1463,10 @@
         <translation>Momentaufnahmen</translation>
     </message>
     <message>
+        <source>Scope</source>
+        <translation>Oszilloskop</translation>
+    </message>
+    <message>
         <source>Measuring</source>
         <translation>Messen</translation>
     </message>
@@ -1275,6 +1477,10 @@
     <message>
         <source>Overlays</source>
         <translation>Einblendungen</translation>
+    </message>
+    <message>
+        <source>Library</source>
+        <translation>Bibliothek</translation>
     </message>
     <message>
         <source>Automation</source>
@@ -1288,40 +1494,12 @@
         <source>Theme</source>
         <translation>Farbschema</translation>
     </message>
-    <message>
-        <source>Check: no problems found.</source>
-        <translation>Prüfung: keine Probleme gefunden.</translation>
-    </message>
-    <message numerus="yes">
-        <source>Check: %n problem(s).</source>
-        <translation>
-            <numerusform>Prüfung: %n Problem.</numerusform>
-            <numerusform>Prüfung: %n Probleme.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Appearance: %1</source>
-        <translation>Darstellung: %1</translation>
-    </message>
-    <message>
-        <source>Sheet</source>
-        <translation>Blatt</translation>
-    </message>
+</context>
+<context>
+    <name>CircuitSimulator::MainWindow</name>
     <message>
         <source>Open a project, or an example through File &gt; Open Example.</source>
         <translation>Öffnen Sie ein Projekt oder ein Beispiel über Datei &gt; Beispiel öffnen.</translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation>Ausgabe</translation>
-    </message>
-    <message>
-        <source>Sheet %1</source>
-        <translation>Blatt %1</translation>
-    </message>
-    <message>
-        <source>%1 / %2</source>
-        <translation>%1 / %2</translation>
     </message>
 </context>
 <context>
@@ -1521,6 +1699,14 @@
     <message>
         <source>%1 keeps at least one contact.</source>
         <translation>%1 behält mindestens einen Kontakt.</translation>
+    </message>
+    <message>
+        <source>%1 has no inputs to add or remove; only AND, OR, NAND and NOR gates do.</source>
+        <translation>%1 hat keine Eingänge zum Hinzufügen oder Entfernen; das haben nur UND-, ODER-, NAND- und NOR-Gatter.</translation>
+    </message>
+    <message>
+        <source>%1 can have %2 to %3 inputs.</source>
+        <translation>%1 kann %2 bis %3 Eingänge haben.</translation>
     </message>
     <message>
         <source>The terminal designation %1 is already used by another terminal of %2.</source>
@@ -1731,6 +1917,10 @@
         <translation>Das letzte Blatt eines Blocks kann nicht gelöscht werden.</translation>
     </message>
     <message>
+        <source>This would join logic signals of different types on one net: %1 (%2) and %3 (%4).</source>
+        <translation>Damit kämen Logiksignale unterschiedlicher Signaltypen an ein Netz: %1 (%2) und %3 (%4).</translation>
+    </message>
+    <message>
         <source>%1 cannot be changed on the instance.</source>
         <translation>%1 kann an der Instanz nicht geändert werden.</translation>
     </message>
@@ -1887,6 +2077,10 @@
         <translation>%2 ist aktuell: seine Bibliothek bietet keine neuere Revision.</translation>
     </message>
     <message>
+        <source>The Scope cannot show %1: it shows logic and boolean signals only; analog signals (potentials, currents, measured values) cannot be shown yet.</source>
+        <translation>Das Oszilloskop kann %1 nicht anzeigen: Es zeigt nur Logik- und Binärsignale; analoge Signale (Potenziale, Ströme, Messwerte) können noch nicht angezeigt werden.</translation>
+    </message>
+    <message>
         <source>%1 has no value.</source>
         <translation>%1 hat keinen Wert.</translation>
     </message>
@@ -1977,6 +2171,14 @@
     <message>
         <source>Source</source>
         <translation>Quelle</translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation>Kopieren</translation>
+    </message>
+    <message>
+        <source>Copy all</source>
+        <translation>Alle kopieren</translation>
     </message>
     <message>
         <source>%1 failed.</source>
@@ -2078,10 +2280,6 @@
     <message>
         <source>wire #%1</source>
         <translation>Leitung #%1</translation>
-    </message>
-    <message>
-        <source>%1 is not available with %2 inputs.</source>
-        <translation>%1 gibt es nicht mit %2 Eingängen.</translation>
     </message>
     <message>
         <source>Input %1:%2 is wired; remove its wires before removing the input.</source>
@@ -2194,6 +2392,10 @@
         <translation>Leistung: P %1</translation>
     </message>
     <message>
+        <source>Add %1 to Scope</source>
+        <translation>%1 zum Oszilloskop hinzufügen</translation>
+    </message>
+    <message>
         <source>Add to Scope</source>
         <translation>Zum Oszilloskop hinzufügen</translation>
     </message>
@@ -2265,6 +2467,45 @@
             <numerusform>%n Seite</numerusform>
             <numerusform>%n Seiten</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PanelDocks</name>
+    <message>
+        <source>Component Browser</source>
+        <translation>Bauteilbrowser</translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation>Eigenschaften</translation>
+    </message>
+    <message>
+        <source>Messages</source>
+        <translation>Meldungen</translation>
+    </message>
+    <message>
+        <source>This panel is not available yet.</source>
+        <translation>Dieser Bereich ist noch nicht verfügbar.</translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation>Seiten</translation>
+    </message>
+    <message>
+        <source>Scope</source>
+        <translation>Oszilloskop</translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation>Skripte</translation>
+    </message>
+    <message>
+        <source>Tests</source>
+        <translation>Tests</translation>
+    </message>
+    <message>
+        <source>Phasors</source>
+        <translation>Zeiger</translation>
     </message>
 </context>
 <context>
@@ -3146,6 +3387,10 @@
         <translation>Kontakt %1</translation>
     </message>
     <message>
+        <source>Inputs of this gate, down the left side of its symbol. + and - add or remove one on the sheet.</source>
+        <translation>Eingänge dieses Gatters, links am Symbol untereinander. + und - fügen auf dem Blatt einen hinzu oder entfernen einen.</translation>
+    </message>
+    <message>
         <source>%1 to %2 A</source>
         <translation>%1 bis %2 A</translation>
     </message>
@@ -3156,6 +3401,14 @@
     <message>
         <source>Setting range</source>
         <translation>Einstellbereich</translation>
+    </message>
+    <message>
+        <source>Signal preview</source>
+        <translation>Signalvorschau</translation>
+    </message>
+    <message>
+        <source>What the block does with a sample input: inputs above, outputs below, time in seconds.</source>
+        <translation>Was der Baustein mit einem Beispieleingang macht: Eingänge oben, Ausgänge unten, Zeit in Sekunden.</translation>
     </message>
     <message>
         <source>Designation</source>
@@ -3497,10 +3750,6 @@
         <source>Inputs</source>
         <translation>Eingänge</translation>
     </message>
-    <message>
-        <source>Inputs of this gate</source>
-        <translation>Eingänge dieses Gatters</translation>
-    </message>
 </context>
 <context>
     <name>CircuitSimulator::RecoveryDialog</name>
@@ -3769,6 +4018,14 @@
         <translation>Das Zeitfenster endet bei der aktuellen Zeit; Scrollen schaltet das aus.</translation>
     </message>
     <message>
+        <source>Show All</source>
+        <translation>Alles zeigen</translation>
+    </message>
+    <message>
+        <source>Shows the whole recorded time (Ctrl+0). Ctrl+wheel over the diagram zooms the time.</source>
+        <translation>Zeigt die ganze aufgezeichnete Zeit (Strg+0). Strg+Mausrad über dem Diagramm zoomt die Zeit.</translation>
+    </message>
+    <message>
         <source>Signal</source>
         <translation>Signal</translation>
     </message>
@@ -3813,12 +4070,12 @@
         <translation>SVG-Bild (*.svg);;PNG-Bild (*.png);;CSV-Tabelle (*.csv)</translation>
     </message>
     <message>
-        <source>%1: %2</source>
-        <translation>%1: %2</translation>
+        <source>Custom (%1)</source>
+        <translation>Benutzerdefiniert (%1)</translation>
     </message>
     <message>
-        <source>Δt = %1</source>
-        <translation>Δt = %1</translation>
+        <source>%1: %2</source>
+        <translation>%1: %2</translation>
     </message>
     <message>
         <source>Click: cursor 1, Shift+click: cursor 2</source>
@@ -3959,6 +4216,10 @@
         <translation>Klick: auswählen, Strg+Klick: hinzufügen oder entfernen, Umschalt+Ziehen oder Rechts-Ziehen: Bereich auswählen, leere Fläche ziehen: verschieben, Rechtsklick: Menü</translation>
     </message>
     <message>
+        <source>Add %1 to Scope</source>
+        <translation>%1 zum Oszilloskop hinzufügen</translation>
+    </message>
+    <message>
         <source>Reset Label Position</source>
         <translation>Beschriftungsposition zurücksetzen</translation>
     </message>
@@ -3994,8 +4255,8 @@
         <translation>Jetzt prüfen</translation>
     </message>
     <message>
-        <source>Looks for a newer version now, also when the daily check is off or ran today.</source>
-        <translation>Sucht jetzt nach einer neueren Version, auch wenn die tägliche Prüfung aus ist oder heute schon lief.</translation>
+        <source>Looks for a newer version now, also when the check at start is off.</source>
+        <translation>Sucht jetzt nach einer neueren Version, auch wenn die Prüfung beim Start aus ist.</translation>
     </message>
     <message>
         <source>Version %1 is available.</source>
@@ -4016,6 +4277,22 @@
     <message>
         <source>The GitHub repository whose latest release the update check looks at, as owner/name. Empty: %1.</source>
         <translation>Das GitHub-Repository, dessen neuestes Release die Prüfung ansieht, als Besitzer/Name. Leer: %1.</translation>
+    </message>
+    <message>
+        <source>Choose the colour</source>
+        <translation>Farbe wählen</translation>
+    </message>
+    <message>
+        <source>Wire Colour</source>
+        <translation>Leitungsfarbe</translation>
+    </message>
+    <message>
+        <source>Theme colour (%1)</source>
+        <translation>Farbe des Farbschemas (%1)</translation>
+    </message>
+    <message>
+        <source>The colour of the wires of this signal type in edit mode, as #rrggbb. Empty: the theme&apos;s colour. While simulating the wires show their live values.</source>
+        <translation>Die Farbe der Leitungen dieses Signaltyps im Bearbeitungsmodus, als #rrggbb. Leer: die Farbe des Farbschemas. Während der Simulation zeigen die Leitungen ihre aktuellen Werte.</translation>
     </message>
     <message>
         <source>The folder of your projects: the Open and Save dialogs start there while no project file is open, and File &gt; Open Example lists the projects in its Examples subfolder. Empty: the default shown in grey. Changing it does not move any file.</source>
@@ -5396,6 +5673,17 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::TraceRenderer</name>
+    <message>
+        <source>Δt = %1</source>
+        <translation>Δt = %1</translation>
+    </message>
+    <message>
+        <source>1/Δt = %1</source>
+        <translation>1/Δt = %1</translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::UpdateChecker</name>
     <message>
         <source>The release %1 has no installer (%2).</source>
@@ -5480,12 +5768,20 @@
         <translation>Version %1 verfügbar</translation>
     </message>
     <message>
-        <source>Opens the release page of version %1 in the browser.</source>
-        <translation>Öffnet die Release-Seite von Version %1 im Browser.</translation>
+        <source>Update available</source>
+        <translation>Aktualisierung verfügbar</translation>
     </message>
     <message>
-        <source>Downloads and installs version %1. Circuit Simulator closes for the installation; you are asked to save your changes first.</source>
-        <translation>Lädt Version %1 herunter und installiert sie. Circuit Simulator wird für die Installation geschlossen; vorher werden Sie gefragt, ob Sie Ihre Änderungen speichern möchten.</translation>
+        <source>Version %1 available (installed %2). Click for the options.</source>
+        <translation>Version %1 verfügbar (installiert: %2). Klicken zeigt die Optionen.</translation>
+    </message>
+    <message>
+        <source>Downloading version %1...</source>
+        <translation>Version %1 wird heruntergeladen...</translation>
+    </message>
+    <message>
+        <source>Downloading version %1: %2 %</source>
+        <translation>Version %1 wird heruntergeladen: %2 %</translation>
     </message>
     <message>
         <source>Downloading Circuit Simulator %1...</source>
@@ -5500,12 +5796,57 @@
         <translation>Aktualisierung</translation>
     </message>
     <message>
+        <source>What&apos;s new in %1...</source>
+        <translation>Neuerungen in %1...</translation>
+    </message>
+    <message>
+        <source>Download and install %1</source>
+        <translation>%1 herunterladen und installieren</translation>
+    </message>
+    <message>
+        <source>Open the release page</source>
+        <translation>Release-Seite öffnen</translation>
+    </message>
+    <message>
         <source>The update could not be installed.</source>
         <translation>Die Aktualisierung konnte nicht installiert werden.</translation>
     </message>
     <message>
         <source>The installer %1 could not be started.</source>
         <translation>Das Setup %1 konnte nicht gestartet werden.</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::WindowCommands</name>
+    <message>
+        <source>Goes back to the state at %1 s</source>
+        <translation>Zurück zum Zustand bei %1 s</translation>
+    </message>
+    <message>
+        <source>Create Block from Selection</source>
+        <translation>Block aus Auswahl erstellen</translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation>Neuer Block</translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::WindowFeedback</name>
+    <message>
+        <source>%1 failed</source>
+        <translation>%1 fehlgeschlagen</translation>
+    </message>
+    <message>
+        <source>Check: no problems found.</source>
+        <translation>Prüfung: keine Probleme gefunden.</translation>
+    </message>
+    <message numerus="yes">
+        <source>Check: %n problem(s).</source>
+        <translation>
+            <numerusform>Prüfung: %n Problem.</numerusform>
+            <numerusform>Prüfung: %n Probleme.</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -5720,6 +6061,26 @@
     <message>
         <source>Set Contacts</source>
         <translation>Kontakte setzen</translation>
+    </message>
+    <message>
+        <source>Adds a contact to pushbuttons and switches, of the type of their last one, and an input to logic gates, in one step (at most 8).</source>
+        <translation>Fügt Tastern und Schaltern einen Kontakt vom Typ ihres letzten und Logikgattern einen Eingang hinzu, in einem Schritt (höchstens 8).</translation>
+    </message>
+    <message>
+        <source>Add Contact or Input</source>
+        <translation>Kontakt oder Eingang hinzufügen</translation>
+    </message>
+    <message>
+        <source>Removes the last contact of pushbuttons and switches and the last input of logic gates in one step; one contact and two inputs stay, and a wired one refuses it.</source>
+        <translation>Entfernt den letzten Kontakt von Tastern und Schaltern und den letzten Eingang von Logikgattern in einem Schritt; ein Kontakt und zwei Eingänge bleiben, und ein verdrahteter verhindert es.</translation>
+    </message>
+    <message>
+        <source>Remove Contact or Input</source>
+        <translation>Kontakt oder Eingang entfernen</translation>
+    </message>
+    <message>
+        <source>Sets the number of inputs of logic gates in one step (2 to 8); a wired input that would go refuses it.</source>
+        <translation>Setzt die Anzahl Eingänge von Logikgattern in einem Schritt (2 bis 8); ein verdrahteter Eingang, der wegfallen würde, verhindert es.</translation>
     </message>
     <message>
         <source>Sets the setting range of motor protection switches and overload relays in one step; a current setting outside the new range is limited to it.</source>
@@ -7202,8 +7563,8 @@
         <translation>Zeitdiagramm exportieren</translation>
     </message>
     <message>
-        <source>Adds a signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a potential Q1.13; it shows the panel.</source>
-        <translation>Fügt dem Oszilloskop ein Signal als Spur hinzu, z. B. K1.output, M1.mode oder ein Potential Q1.13; das Oszilloskop wird angezeigt.</translation>
+        <source>Adds a logic or boolean signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a logic pin K2.OUT; it shows the panel. Analog signals are refused.</source>
+        <translation>Fügt dem Oszilloskop ein Logik- oder Binärsignal als Spur hinzu, z. B. K1.output, M1.mode oder einen Logikanschluss K2.OUT; das Oszilloskop wird angezeigt. Analoge Signale werden abgelehnt.</translation>
     </message>
     <message>
         <source>Add to Scope</source>
@@ -7226,6 +7587,14 @@
         <translation>Oszilloskop leeren</translation>
     </message>
     <message>
+        <source>Sets the name a Scope lane shows instead of its notation, also in the exports; an empty alias shows the notation again.</source>
+        <translation>Setzt den Namen, den eine Spur des Oszilloskops statt ihrer Notation zeigt, auch in den Exporten; ein leerer Alias zeigt wieder die Notation.</translation>
+    </message>
+    <message>
+        <source>Rename Scope Lane</source>
+        <translation>Oszilloskop-Spur umbenennen</translation>
+    </message>
+    <message>
         <source>Writes the Scope panel&apos;s lanes, time window and cursors as a timing diagram (SVG, PNG) or a table (CSV).</source>
         <translation>Schreibt die Spuren, das Zeitfenster und die Cursor des Oszilloskops als Zeitdiagramm (SVG, PNG) oder als Tabelle (CSV).</translation>
     </message>
@@ -7242,28 +7611,8 @@
         <translation>Zeiger exportieren</translation>
     </message>
     <message>
-        <source>Sets the number of inputs of logic gates in one step; a wired input that would go refuses it.</source>
-        <translation>Setzt die Anzahl Eingänge von Logikgattern in einem Schritt; ein verdrahteter Eingang, der wegfallen würde, verhindert es.</translation>
-    </message>
-    <message>
         <source>Set Inputs</source>
         <translation>Eingänge setzen</translation>
-    </message>
-    <message>
-        <source>Adds a contact to pushbuttons and switches, of the type of their last one, in one step (at most 8).</source>
-        <translation>Fügt Tastern und Schaltern in einem Schritt einen Kontakt vom Typ ihres letzten hinzu (höchstens 8).</translation>
-    </message>
-    <message>
-        <source>Add Contact</source>
-        <translation>Kontakt hinzufügen</translation>
-    </message>
-    <message>
-        <source>Removes the last contact of pushbuttons and switches in one step; one stays, and a wired contact refuses it.</source>
-        <translation>Entfernt den letzten Kontakt von Tastern und Schaltern in einem Schritt; einer bleibt, und ein verdrahteter Kontakt verhindert es.</translation>
-    </message>
-    <message>
-        <source>Remove Contact</source>
-        <translation>Kontakt entfernen</translation>
     </message>
     <message>
         <source>Sets the contacts of pushbuttons and switches in one step: NO or NC each, 1 to 8; a wired contact that would go refuses it.</source>

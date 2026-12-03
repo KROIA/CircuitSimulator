@@ -32,8 +32,10 @@ namespace StarDeltaDocTestHelpers
 	const QString kStimuli = QStringLiteral(":/examples/stardelta-doc.stim.json");
 	const QString kTripStimuli = QStringLiteral(":/examples/stardelta-doc-trip.stim.json");
 	const QString kShortPath = QStringLiteral(CS_FIXTURES_DIR "/stardelta-short.csim");
-	// The lanes the example saves for the Scope panel (T-174).
+	// The lanes of the trip run's timing diagram (T-174): the saved Scope lanes plus the analog M1.current.
 	const QStringList kScopeLanes = { "S1.closed", "Q1.output", "Q2.output", "Q3.output", "K1.output", "M1.mode", "M1.current", "Q0.tripped" };
+	// The lanes the example saves for the Scope panel: logic and bool signals only (T-231), so no M1.current.
+	const QStringList kSavedLanes = { "S1.closed", "Q1.output", "Q2.output", "Q3.output", "K1.output", "M1.mode", "Q0.tripped" };
 
 	inline bool flag(ProjectSession& session, const QString& signal)
 	{
@@ -89,7 +91,7 @@ public:
 private:
 	// Format v2; three A3-landscape sheets Power, Control, Lamps with the aspects =SD1 +CAB1; the title-block fields
 	// are filled; every device has an article with manufacturer and order number; reading and writing gives the same
-	// bytes (except "writtenBy"); the saved Scope (T-174) has the eight lanes of kScopeLanes over the whole run.
+	// bytes (except "writtenBy"); the saved Scope (T-174) has the seven lanes of kSavedLanes over the whole run.
 	TEST_FUNCTION(loadsAndRoundTrips)
 	{
 		TEST_START;
@@ -153,14 +155,14 @@ private:
 		}
 
 		// The saved Scope lanes, in order, and the window "All".
-		TEST_COMPARE(project.scope.traces.size(), std::size_t(kScopeLanes.size()));
+		TEST_COMPARE(project.scope.traces.size(), std::size_t(kSavedLanes.size()));
 		TEST_COMPARE(project.scope.window, 0.0);
-		for (std::size_t k = 0; k < project.scope.traces.size() && int(k) < kScopeLanes.size(); ++k)
+		for (std::size_t k = 0; k < project.scope.traces.size() && int(k) < kSavedLanes.size(); ++k)
 		{
 			const ScopeTrace& trace = project.scope.traces[k];
 			TEST_ASSERT(trace.kind == ScopeTrace::Kind::Signal && trace.path.empty());
-			const SignalLookup expected = signalFromText(project, project.root, kScopeLanes[int(k)]);
-			TEST_ASSERT_M(expected.ref.instance == trace.instance && expected.ref.name == trace.name, kScopeLanes[int(k)].toStdString());
+			const SignalLookup expected = signalFromText(project, project.root, kSavedLanes[int(k)]);
+			TEST_ASSERT_M(expected.ref.instance == trace.instance && expected.ref.name == trace.name, kSavedLanes[int(k)].toStdString());
 		}
 	}
 

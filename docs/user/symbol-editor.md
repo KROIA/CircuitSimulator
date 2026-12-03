@@ -23,7 +23,7 @@ The sections below explain each step.
 
 Open the **New Part** dialog in one of these ways:
 - **Insert → Part → New Part...**
-- the **New Part** button next to the filter field of the Component Browser;
+- the **New Part** button (a part with a plus sign) next to the filter field of the Component Browser;
 - right-click in the Component Browser or in the Project panel and choose **New Part...**
 
 | Field | Meaning |

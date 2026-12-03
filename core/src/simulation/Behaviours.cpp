@@ -406,6 +406,7 @@ namespace CircuitSimulator
 			QStringList signalNames;
 			std::unique_ptr<Behaviour> (*create)(const RuntimeModel::Component&);
 			QStringList logicOutputs = {};
+			QStringList analogSignals = {};	// of signalNames: the analog quantities (T-231, not shown by the Scope)
 		};
 
 		const std::map<QString, BehaviourType>& behaviourTypes()
@@ -415,15 +416,17 @@ namespace CircuitSimulator
 				{ Keys::kEarth, { {}, &make<Earth> } },
 				{ Keys::kTransformer, { { Keys::kTripped }, &make<Transformer> } },
 				{ Keys::kContact, { { Keys::kClosed }, &make<Contact> } },
-				{ Keys::kCoil, { { Keys::kOn, Keys::kOutput, Keys::kProgress }, &make<Coil> } },
+				{ Keys::kCoil, { { Keys::kOn, Keys::kOutput, Keys::kProgress }, &make<Coil>, {}, { Keys::kProgress } } },
 				{ Keys::kLoad, { { Keys::kOn, Keys::kWarning }, &createLoad } },
-				{ Keys::kMotor3, { { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning, Keys::kCurrent }, &createMotor3 } },
-				{ Keys::kProtection, { { Keys::kClosed, Keys::kTripped, Keys::kCause, Keys::kThermal, Keys::kCurrent, Keys::kResidual, Keys::kBlown }, &createProtection } },
+				{ Keys::kMotor3, { { Keys::kOn, Keys::kSpeed, Keys::kMode, Keys::kWarning, Keys::kCurrent }, &createMotor3, {}, { Keys::kSpeed, Keys::kCurrent } } },
+				{ Keys::kProtection,
+				  { { Keys::kClosed, Keys::kTripped, Keys::kCause, Keys::kThermal, Keys::kCurrent, Keys::kResidual, Keys::kBlown }, &createProtection, {},
+					{ Keys::kThermal, Keys::kCurrent, Keys::kResidual } } },
 				{ Keys::kSelector, { { Keys::kPosition }, &make<Selector> } },
 				{ Keys::kPassive, { {}, &createPassive } },
-				{ Keys::kInstrument, { { Keys::kValue, Keys::kUnit, Keys::kContinuity }, &createInstrument } },
+				{ Keys::kInstrument, { { Keys::kValue, Keys::kUnit, Keys::kContinuity }, &createInstrument, {}, { Keys::kValue } } },
 				{ Keys::kTerminal, { {}, &make<Terminal> } },
-				{ Keys::kPowerSupply, { { Keys::kOn, Keys::kCurrent, Keys::kLoadFactor }, &createPowerSupply } },
+				{ Keys::kPowerSupply, { { Keys::kOn, Keys::kCurrent, Keys::kLoadFactor }, &createPowerSupply, {}, { Keys::kCurrent, Keys::kLoadFactor } } },
 				// A block port has no signals and no behaviour: it only ties the inner and the outer node (T-066).
 				{ Keys::kPort, { {}, nullptr } },
 				// A fan-out neither: compile merges its member pins with the bus net's member nodes (T-080).
@@ -461,6 +464,12 @@ namespace CircuitSimulator
 	{
 		const auto it = behaviourTypes().find(behaviour);
 		return it == behaviourTypes().end() ? QStringList() : it->second.logicOutputs;
+	}
+
+	bool behaviourSignalAnalog(const QString& behaviour, const QString& name)
+	{
+		const auto it = behaviourTypes().find(behaviour);
+		return it != behaviourTypes().end() && it->second.analogSignals.contains(name, Qt::CaseInsensitive);
 	}
 
 	QStringList implementedBehaviours()

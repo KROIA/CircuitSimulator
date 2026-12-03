@@ -75,7 +75,7 @@ namespace M5AcceptanceTestHelpers
 	const QString kMotorDc = QStringLiteral("bec06456-8384-5d27-a455-ed51c254350a");
 	const QString kMotor1 = QStringLiteral("5e34bc56-aaab-51e5-96a7-64a02f4781be");
 
-	const QStringList kSavedLanes = { "S1.closed", "Q1.output", "Q2.output", "Q3.output", "K1.output", "M1.mode", "M1.current", "Q0.tripped" };
+	const QStringList kSavedLanes = { "S1.closed", "Q1.output", "Q2.output", "Q3.output", "K1.output", "M1.mode", "Q0.tripped" };	// T-231: M1.current dropped (analog)
 
 	inline QString fixture(const char* path)
 	{
@@ -1124,7 +1124,7 @@ private:
 		TEST_ASSERT(stop(window));
 	}
 
-	// The M5 done-when from a clean start (T-174): File > Open Example > stardelta-doc with its eight Scope lanes; Q0
+	// The M5 done-when from a clean start (T-174): File > Open Example > stardelta-doc with its seven Scope lanes; Q0
 	// and F1 switched on by clicks on the Power sheet, S1 pressed on the Control sheet; Run Until 4 s: delta. M1 clicked
 	// and its load set to 1.5 in Properties; Run Until 215 s: Q0 tripped thermally (not yet at 195 s), Q1, Q3 and K1
 	// dropped, the fault lamp P4 lit, Messages lists the trip. The Scope (shown from the ribbon) reads star, delta and

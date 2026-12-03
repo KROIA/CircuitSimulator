@@ -11,6 +11,7 @@
 #include "UnitTest_Gui.h"
 #include "KeyRouting.h"
 #include "ForeignInputGuard.h"
+#include "ParityHelpers.h"
 #include <QAction>
 #include <QApplication>
 #include <QHelpEvent>
@@ -108,12 +109,7 @@ namespace SimulationUiTestHelpers
 
 	inline bool selectRibbonTab(const QString& tab)
 	{
-		QWidget* page = UnitTest::Gui::find<QWidget>(tab);
-		QWidget* parent = page ? page->parentWidget() : nullptr;
-		while (parent && !qobject_cast<QTabWidget*>(parent))
-			parent = parent->parentWidget();
-		QTabWidget* tabs = qobject_cast<QTabWidget*>(parent);
-		return tabs && UnitTest::Gui::selectTab(tabs, tabs->tabText(tabs->indexOf(page)));
+		return ParityTestHelpers::selectRibbonTab(tab);	// waits for the tab (I-056)
 	}
 }
 
@@ -325,7 +321,7 @@ private:
 		TEST_ASSERT(step && !step->isEnabled());
 		TEST_ASSERT(UnitTest::Gui::find<QToolButton>("ribbon.sim.speed") != nullptr);
 		TEST_ASSERT(UnitTest::Gui::find<QToolButton>("ribbon.sim.saveRecording") != nullptr);
-		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.sim.start")));
+		TEST_ASSERT(ParityTestHelpers::clickRibbonButton(QStringLiteral("ribbon.sim.start")));
 		TEST_ASSERT(session.context().simulating());
 		TEST_ASSERT(advance(session, 0.05));
 		const double before = session.context().runner->frame()->time;

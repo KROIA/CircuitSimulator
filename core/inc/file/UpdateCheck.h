@@ -1,6 +1,6 @@
 // @file UpdateCheck.h
 // @brief UpdateCheck (T-223): the pure parts of the update check through GitHub Releases: the API address, the version
-// compare, the release and its assets, the once-a-day limit and the sha256 checksum of the installer.
+// compare, the release and its assets and the sha256 checksum of the installer.
 #pragma once
 
 #include "CircuitSimulator_base.h"
@@ -10,6 +10,8 @@
 #include <QVersionNumber>
 #include <optional>
 #include <vector>
+
+class QJsonObject;
 
 namespace CircuitSimulator
 {
@@ -28,6 +30,8 @@ namespace CircuitSimulator
 		QUrl htmlUrl;			// html_url: the release page
 		bool prerelease = false;
 		bool draft = false;
+		QString body;			// the release notes (Markdown as written on GitHub); T-239 shows them as plain text
+		QDateTime publishedAt;	// published_at (UTC); invalid for a draft
 		std::vector<Asset> assets;
 
 		// The asset named `name`; null when the release has none.
@@ -44,8 +48,7 @@ namespace CircuitSimulator
 	//   `CircuitSim-Setup-<version>.exe` and its checksum `CircuitSim-Setup-<version>.exe.sha256`. The checksum file
 	//   holds the lowercase or uppercase hex SHA-256, optionally followed by the file name ("<hex>  <name>", the
 	//   sha256sum format; "*<name>" too); with a name, it must be the installer's.
-	// - Once a day: a check is due when there was none, 24 hours after the last one, or when the last one is in the
-	//   future (the clock was set back).
+	// There is no daily limit any more (T-237): the app checks at every start (UpdateChecker::checkAtStart).
 	class CIRCUIT_SIMULATOR_API UpdateCheck
 	{
 	public:
@@ -68,6 +71,8 @@ namespace CircuitSimulator
 
 		// The release of a `releases/latest` answer; empty when the JSON is no release (no tag_name).
 		static std::optional<UpdateRelease> parseRelease(const QByteArray& json);
+		// The release of one object of a release (or release list) answer; empty without tag_name.
+		static std::optional<UpdateRelease> releaseFromJson(const QJsonObject& object);
 
 		static QString setupAssetName(const QString& version) { return QStringLiteral("CircuitSim-Setup-%1.exe").arg(version); }
 		static QString checksumAssetName(const QString& asset) { return asset + QStringLiteral(".sha256"); }
@@ -77,9 +82,5 @@ namespace CircuitSimulator
 		static QString fileSha256(const QString& path);
 		// True when `expected` is a checksum and the file has it.
 		static bool verifyFile(const QString& path, const QString& expected);
-
-		// At most once a day (see above).
-		static bool isDue(const QDateTime& lastCheck, const QDateTime& now);
-		static constexpr qint64 kIntervalSeconds = 24 * 60 * 60;
 	};
 }

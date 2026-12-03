@@ -58,6 +58,34 @@
 <context>
     <name>CircuitSimulator::AppSettingsStore</name>
     <message>
+        <source>Solid</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dashed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dotted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Dash-dot</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: colour (#rrggbb; empty = the theme&apos;s colour)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: line width in pixels at 100 %</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1: line pattern</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>System</source>
         <translation type="unfinished"></translation>
     </message>
@@ -75,6 +103,10 @@
     </message>
     <message>
         <source>Appearance</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire styles</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -130,11 +162,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Check for updates once a day</source>
+        <source>Check for updates at every start</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>GitHub repository of the releases (owner/name)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bit signals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Integer signals</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Real signals</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -151,6 +195,14 @@
     </message>
     <message>
         <source>The repository must be given as owner/name, such as %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A wire colour must be given as #rrggbb, such as #1a73e8, or left empty for the theme&apos;s colour.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>A wire width must be between %1 and %2 pixels.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -481,6 +533,192 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::CentreViews</name>
+    <message>
+        <source>Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sheet %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 / %2</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Appearance: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::ChangelogDialog</name>
+    <message>
+        <source>New features</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>User interface</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Files &amp; examples</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bug fixes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Module · %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Electrical</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Logic</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pneumatics</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What&apos;s new — Circuit Simulator</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 newest</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Search changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No change matches the filter.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>new</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>improved</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>fixed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>changed behaviour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download and install %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Version %1 is available</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading the changes from GitHub Releases...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Loading changes...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The list of changes could not be loaded.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The list of changes could not be loaded from GitHub Releases. Check the connection and open this window again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>patch</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>feature release</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Version %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No release notes.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No changes shown for this version</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No release notes were found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No release notes were found for the versions after %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 new version since yours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 new versions since yours</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 change · from GitHub Releases</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 changes · from GitHub Releases</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1 change</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 changes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>release notes</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>installed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>+%1 more · show all</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::CommandPalette</name>
     <message>
         <source>Command; @ device tag; + library part</source>
@@ -543,6 +781,10 @@
     </message>
     <message>
         <source>Click or drag onto the sheet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal preview (inputs above, outputs below):</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1095,63 +1337,7 @@
     </message>
 </context>
 <context>
-    <name>CircuitSimulator::MainWindow</name>
-    <message>
-        <source>Library</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Properties</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Component Browser</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Messages</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Pages</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Scope</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Scripts</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Tests</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Phasors</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 failed</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>This panel is not available yet.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Create Block from Selection</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>New Block</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Goes back to the state at %1 s</source>
-        <translation type="unfinished"></translation>
-    </message>
+    <name>CircuitSimulator::MainRibbon</name>
     <message>
         <source>Ribbon</source>
         <translation type="unfinished"></translation>
@@ -1162,6 +1348,10 @@
     </message>
     <message>
         <source>Project</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Output</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1217,6 +1407,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Sheet</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Labels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1245,6 +1439,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Pages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Panels</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1265,6 +1463,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Measuring</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1274,6 +1476,10 @@
     </message>
     <message>
         <source>Overlays</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Library</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1288,39 +1494,11 @@
         <source>Theme</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Check: no problems found.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message numerus="yes">
-        <source>Check: %n problem(s).</source>
-        <translation>
-            <numerusform>Check: %n problem.</numerusform>
-            <numerusform>Check: %n problems.</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>Appearance: %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Sheet</source>
-        <translation type="unfinished"></translation>
-    </message>
+</context>
+<context>
+    <name>CircuitSimulator::MainWindow</name>
     <message>
         <source>Open a project, or an example through File &gt; Open Example.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Output</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Sheet %1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 / %2</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1520,6 +1698,14 @@
     </message>
     <message>
         <source>%1 keeps at least one contact.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 has no inputs to add or remove; only AND, OR, NAND and NOR gates do.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>%1 can have %2 to %3 inputs.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1731,6 +1917,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>This would join logic signals of different types on one net: %1 (%2) and %3 (%4).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 cannot be changed on the instance.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1887,6 +2077,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>The Scope cannot show %1: it shows logic and boolean signals only; analog signals (potentials, currents, measured values) cannot be shown yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 has no value.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1976,6 +2170,14 @@
     </message>
     <message>
         <source>Source</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Copy all</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2077,10 +2279,6 @@
     </message>
     <message>
         <source>wire #%1</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>%1 is not available with %2 inputs.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2194,6 +2392,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Add %1 to Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Add to Scope</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2265,6 +2467,45 @@
             <numerusform>%n page</numerusform>
             <numerusform>%n pages</numerusform>
         </translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::PanelDocks</name>
+    <message>
+        <source>Component Browser</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Properties</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Messages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>This panel is not available yet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pages</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Scripts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Tests</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phasors</source>
+        <translation type="unfinished"></translation>
     </message>
 </context>
 <context>
@@ -3146,6 +3387,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Inputs of this gate, down the left side of its symbol. + and - add or remove one on the sheet.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>%1 to %2 A</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3155,6 +3400,14 @@
     </message>
     <message>
         <source>Setting range</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Signal preview</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>What the block does with a sample input: inputs above, outputs below, time in seconds.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3497,10 +3750,6 @@
         <source>Inputs</source>
         <translation type="unfinished"></translation>
     </message>
-    <message>
-        <source>Inputs of this gate</source>
-        <translation type="unfinished"></translation>
-    </message>
 </context>
 <context>
     <name>CircuitSimulator::RecoveryDialog</name>
@@ -3769,6 +4018,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Show All</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Shows the whole recorded time (Ctrl+0). Ctrl+wheel over the diagram zooms the time.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Signal</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3813,11 +4070,11 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>%1: %2</source>
+        <source>Custom (%1)</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Δt = %1</source>
+        <source>%1: %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -3959,6 +4216,10 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Add %1 to Scope</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Reset Label Position</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3994,7 +4255,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Looks for a newer version now, also when the daily check is off or ran today.</source>
+        <source>Looks for a newer version now, also when the check at start is off.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -4015,6 +4276,22 @@
     </message>
     <message>
         <source>The GitHub repository whose latest release the update check looks at, as owner/name. Empty: %1.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Choose the colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wire Colour</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Theme colour (%1)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>The colour of the wires of this signal type in edit mode, as #rrggbb. Empty: the theme&apos;s colour. While simulating the wires show their live values.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5396,6 +5673,17 @@
     </message>
 </context>
 <context>
+    <name>CircuitSimulator::TraceRenderer</name>
+    <message>
+        <source>Δt = %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>1/Δt = %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>CircuitSimulator::UpdateChecker</name>
     <message>
         <source>The release %1 has no installer (%2).</source>
@@ -5480,11 +5768,19 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Opens the release page of version %1 in the browser.</source>
+        <source>Update available</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Downloads and installs version %1. Circuit Simulator closes for the installation; you are asked to save your changes first.</source>
+        <source>Version %1 available (installed %2). Click for the options.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading version %1...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Downloading version %1: %2 %</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -5500,12 +5796,57 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>What&apos;s new in %1...</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Download and install %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Open the release page</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>The update could not be installed.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>The installer %1 could not be started.</source>
         <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::WindowCommands</name>
+    <message>
+        <source>Goes back to the state at %1 s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Create Block from Selection</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>New Block</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>CircuitSimulator::WindowFeedback</name>
+    <message>
+        <source>%1 failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Check: no problems found.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message numerus="yes">
+        <source>Check: %n problem(s).</source>
+        <translation>
+            <numerusform>Check: %n problem.</numerusform>
+            <numerusform>Check: %n problems.</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -5719,6 +6060,26 @@
     </message>
     <message>
         <source>Set Contacts</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Adds a contact to pushbuttons and switches, of the type of their last one, and an input to logic gates, in one step (at most 8).</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Add Contact or Input</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Removes the last contact of pushbuttons and switches and the last input of logic gates in one step; one contact and two inputs stay, and a wired one refuses it.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Remove Contact or Input</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Sets the number of inputs of logic gates in one step (2 to 8); a wired input that would go refuses it.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7202,7 +7563,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Adds a signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a potential Q1.13; it shows the panel.</source>
+        <source>Adds a logic or boolean signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a logic pin K2.OUT; it shows the panel. Analog signals are refused.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -7226,6 +7587,14 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
+        <source>Sets the name a Scope lane shows instead of its notation, also in the exports; an empty alias shows the notation again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Rename Scope Lane</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>Writes the Scope panel&apos;s lanes, time window and cursors as a timing diagram (SVG, PNG) or a table (CSV).</source>
         <translation type="unfinished"></translation>
     </message>
@@ -7242,27 +7611,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Sets the number of inputs of logic gates in one step; a wired input that would go refuses it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Set Inputs</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Adds a contact to pushbuttons and switches, of the type of their last one, in one step (at most 8).</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Add Contact</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Removes the last contact of pushbuttons and switches in one step; one stays, and a wired contact refuses it.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Remove Contact</source>
         <translation type="unfinished"></translation>
     </message>
     <message>

@@ -1,10 +1,11 @@
 // @file AppSettingsStore.cpp
-// @brief AppSettingsStore: the AppSettings groups, stable keys around save and load, the shortcut clash check, the
-// window layout and the recent files.
+// @brief AppSettingsStore: the AppSettings groups with stable keys, the mouse buttons' stable values around save and
+// load, the shortcut clash check, the window layout and the recent files.
 #include "ui/AppSettingsStore.h"
 #include "commands/CommandRegistry.h"
 #include "file/AppFolders.h"
 #include "file/UpdateCheck.h"
+#include "model/Keys.h"
 #include "AppSettings.h"
 #include <QCoreApplication>
 #include <QDir>
@@ -13,8 +14,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QMetaMethod>
 #include <QLocale>
+#include <QRegularExpression>
 #include <QSignalBlocker>
 #include <algorithm>
 #include <map>
@@ -57,18 +58,6 @@ namespace CircuitSimulator
 			void add(AS::ISetting& setting) { addSetting(setting); }
 		};
 
-		// Every group starts as a root group, and the settings editor shows all root groups. A group added to another
-		// group is no root group any more; this one is gone right after it took the hidden groups.
-		class Detacher : public AS::SettingsGroup
-		{
-		public:
-			Detacher()
-				: SettingsGroup(QStringLiteral("hidden"))
-			{
-			}
-			void take(AS::SettingsGroup& group) { addGroup(group); }
-		};
-
 		class File : public AS::ApplicationSettings
 		{
 		public:
@@ -84,44 +73,60 @@ namespace CircuitSimulator
 			return sequence.toString(QKeySequence::NativeText);
 		}
 
-		// A setting on the heap. Not `new Setting`: for that MSVC uses a local vftable of the imported class, which
-		// needs ISetting's meta-object functions, and AppSettings does not export ISetting. As a member it is fine.
-		class SettingPtr
+		using SettingPtr = std::unique_ptr<AS::Setting>;
+
+		// A choice: shown as `labels`, stored as `values` (the file has the selected value).
+		QVariant selection(const QStringList& values, const QStringList& labels, int index)
 		{
-		public:
-			SettingPtr() = default;
-			SettingPtr(const QString& name, const QVariant& value)
-				: m_held(std::make_unique<Held>(name, value))
+			return QVariant::fromValue(AS::Selection(values, labels, size_t(index)));
+		}
+
+		AS::Selection selectionOf(const AS::Setting& setting)
+		{
+			return setting.getValue().value<AS::Selection>();
+		}
+
+		// The line patterns of a wire style (T-233): stored as wirePatternName().
+		const std::vector<WirePattern>& wirePatterns()
+		{
+			static const std::vector<WirePattern> patterns = { WirePattern::Solid, WirePattern::Dash, WirePattern::Dot, WirePattern::DashDot };
+			return patterns;
+		}
+
+		QStringList wirePatternValues()
+		{
+			QStringList values;
+			for (const WirePattern pattern : wirePatterns())
+				values.append(wirePatternName(pattern));
+			return values;
+		}
+
+		QStringList wirePatternLabels()
+		{
+			return { AppSettingsStore::tr("Solid"), AppSettingsStore::tr("Dashed"), AppSettingsStore::tr("Dotted"), AppSettingsStore::tr("Dash-dot") };
+		}
+
+		// The three settings of one signal type's wire style (T-233), keyed <type>.colour, .width and .pattern.
+		struct WireStyleSettings
+		{
+			WireStyleSettings(const QString& type, const QString& title, const WireStyle& defaults)
+				: type(type)
+				, colour(AppSettingsStore::tr("%1: colour (#rrggbb; empty = the theme's colour)").arg(title), QString())
+				, width(AppSettingsStore::tr("%1: line width in pixels at 100 %").arg(title), defaults.width)
+				, pattern(AppSettingsStore::tr("%1: line pattern").arg(title),
+						  selection(wirePatternValues(), wirePatternLabels(),
+									int(std::find(wirePatterns().begin(), wirePatterns().end(), defaults.pattern) - wirePatterns().begin())))
 			{
+				colour.setKey(type + QStringLiteral(".colour"));
+				width.setKey(type + QStringLiteral(".width"));
+				pattern.setKey(type + QStringLiteral(".pattern"));
 			}
-			AS::Setting* get() const { return m_held ? &m_held->setting : nullptr; }
-			AS::Setting* operator->() const { return get(); }
-			AS::Setting& operator*() const { return *get(); }
 
-		private:
-			struct Held
-			{
-				Held(const QString& name, const QVariant& value)
-					: setting(name, value)
-				{
-				}
-				AS::Setting setting;
-			};
-			std::unique_ptr<Held> m_held;
+			QString type;
+			AS::Setting colour;
+			AS::Setting width;
+			AS::Setting pattern;
 		};
-
-		// AppSettings does not export Selection (nor ISetting), so a shared library build cannot construct or read one
-		// directly; the library's JSON conversion does both inside the library.
-		QVariant selection(const QStringList& items, int index)
-		{
-			return AS::jsonValueToVariant(QJsonObject{ { QStringLiteral("selection"), QJsonArray::fromStringList(items) },
-													   { QStringLiteral("selected"), items.value(index) } });
-		}
-
-		QString selected(const QVariant& value)
-		{
-			return AS::variantToJsonValue(value).toObject().value(QStringLiteral("selected")).toString();
-		}
 
 		// The navigation commands (T-094) and their defaults. The titles are the registry's (context "Commands").
 		struct NavigationDefault
@@ -179,37 +184,6 @@ namespace CircuitSimulator
 
 	struct AppSettingsStore::Impl
 	{
-		// A setting or group shown under a translated name and stored under a stable key.
-		struct Named
-		{
-			AS::ISetting* setting = nullptr;
-			AS::SettingsGroup* group = nullptr;
-			QString key;
-			QString display;
-		};
-		// A choice: shown as `labels`, stored as `values`.
-		struct Choice
-		{
-			AS::Setting* setting = nullptr;
-			QStringList values;
-			QStringList labels;
-			int fallback = 0;
-
-			int index() const
-			{
-				const QString chosen = selected(setting->getValue());
-				int found = int(values.indexOf(chosen));
-				if (found < 0)
-					found = int(labels.indexOf(chosen));
-				return found < 0 ? fallback : found;
-			}
-			QString value() const { return values.at(index()); }
-			void show(bool keys)
-			{
-				const QSignalBlocker blocker(setting);
-				setting->setValue(selection(keys ? values : labels, index()));
-			}
-		};
 		struct Shortcut
 		{
 			SettingPtr setting;
@@ -230,6 +204,7 @@ namespace CircuitSimulator
 		{
 			settings.add(general);
 			settings.add(appearance);
+			settings.add(wireStyles);
 			settings.add(language);
 			settings.add(navigation);
 			settings.add(shortcuts);
@@ -241,18 +216,17 @@ namespace CircuitSimulator
 			settings.add(scriptHost);
 			settings.add(updateState);
 			recent.add(files);
-			{
-				Detacher hide;
-				hide.take(window);
-				hide.take(scriptHost);
-				hide.take(updateState);
-				hide.take(files);
-			}
 			general.add(undoLimit);
 			general.add(autosave);
 			general.add(dataFolder);
 			appearance.add(theme);
 			appearance.add(uiScale);
+			for (WireStyleSettings* style : wireStyleSettings())
+			{
+				wireStyles.add(style->colour);
+				wireStyles.add(style->width);
+				wireStyles.add(style->pattern);
+			}
 			language.add(languageChoice);
 			libraries.add(libraryFolders);
 			window.add(geometry);
@@ -262,48 +236,33 @@ namespace CircuitSimulator
 			updates.add(updateCheck);
 			updates.add(updateRepository);
 			updateState.add(updateLastCheck);
+			updateState.add(updateReopenProject);
 			files.add(recentList);
 
-			name(general, QStringLiteral("general"));
-			name(appearance, QStringLiteral("appearance"));
-			name(language, QStringLiteral("language"));
-			name(navigation, QStringLiteral("navigation"));
-			name(shortcuts, QStringLiteral("shortcuts"));
-			name(parts, QStringLiteral("partShortcuts"));
-			name(libraries, QStringLiteral("libraries"));
-			name(scripts, QStringLiteral("scripts"));
-			name(updates, QStringLiteral("updates"));
-			name(updateCheck, QStringLiteral("checkForUpdates"));
-			name(updateRepository, QStringLiteral("repository"));
-			name(libraryFolders, QStringLiteral("libraryFolders"));
-			name(undoLimit, QStringLiteral("undoLimit"));
-			name(autosave, QStringLiteral("autosaveMinutes"));
-			name(dataFolder, QStringLiteral("dataFolder"));
-			name(theme, QStringLiteral("theme"));
-			name(uiScale, QStringLiteral("uiScale"));
-			name(languageChoice, QStringLiteral("language"));
-			choices.push_back({ &theme, { QStringLiteral("system"), QStringLiteral("light"), QStringLiteral("dark") }, themeLabels(), 0 });
-			choices.push_back({ &uiScale, scaleValues(), scaleLabels(), 0 });
-			choices.push_back({ &languageChoice, { QStringLiteral("de"), QStringLiteral("en") }, { QStringLiteral("Deutsch"), QStringLiteral("English") },
-								systemLanguageIndex() });
+			general.setKey(QStringLiteral("general"));
+			appearance.setKey(QStringLiteral("appearance"));
+			wireStyles.setKey(QStringLiteral("wireStyles"));
+			language.setKey(QStringLiteral("language"));
+			navigation.setKey(QStringLiteral("navigation"));
+			shortcuts.setKey(QStringLiteral("shortcuts"));
+			parts.setKey(QStringLiteral("partShortcuts"));
+			libraries.setKey(QStringLiteral("libraries"));
+			scripts.setKey(QStringLiteral("scripts"));
+			updates.setKey(QStringLiteral("updates"));
+			updateCheck.setKey(QStringLiteral("checkForUpdates"));
+			updateRepository.setKey(QStringLiteral("repository"));
+			libraryFolders.setKey(QStringLiteral("libraryFolders"));
+			undoLimit.setKey(QStringLiteral("undoLimit"));
+			autosave.setKey(QStringLiteral("autosaveMinutes"));
+			dataFolder.setKey(QStringLiteral("dataFolder"));
+			theme.setKey(QStringLiteral("theme"));
+			uiScale.setKey(QStringLiteral("uiScale"));
+			languageChoice.setKey(QStringLiteral("language"));
 		}
 
-		void name(AS::ISetting& setting, const QString& key) { named.push_back({ &setting, nullptr, key, setting.getName() }); }
-		void name(AS::SettingsGroup& group, const QString& key) { named.push_back({ nullptr, &group, key, group.getName() }); }
-
-		// Stable keys and values for the file, translated names for the dialog.
+		// The mouse buttons' stable values for the file, their readable names for the dialog.
 		void useKeys(bool keys)
 		{
-			for (const Named& entry : named)
-			{
-				const QString& text = keys ? entry.key : entry.display;
-				if (entry.setting)
-					entry.setting->setName(text);
-				else
-					entry.group->setName(text);
-			}
-			for (Choice& choice : choices)
-				choice.show(keys);
 			for (auto& [id, entry] : navigationEntries)
 			{
 				const Qt::MouseButton button = parseMouseButton(entry.mouse->getValue().toString());
@@ -312,6 +271,7 @@ namespace CircuitSimulator
 			}
 		}
 
+		static QStringList themeValues() { return { QStringLiteral("system"), QStringLiteral("light"), QStringLiteral("dark") }; }
 		static QStringList themeLabels()
 		{
 			return { AppSettingsStore::tr("System"), AppSettingsStore::tr("Light"), AppSettingsStore::tr("Dark") };
@@ -320,11 +280,14 @@ namespace CircuitSimulator
 		static QStringList scaleLabels() { return { "100 %", "125 %", "150 %", "175 %", "200 %" }; }
 		static int systemLanguageIndex() { return QLocale::system().language() == QLocale::German ? 0 : 1; }
 
+		std::vector<WireStyleSettings*> wireStyleSettings() { return { &bitStyle, &intStyle, &realStyle }; }
+
 		File settings;
 		File recent;
 		// Constructed in the order the dialog shows them (each one adds itself to the root groups).
 		Group general{ AppSettingsStore::tr("General") };
 		Group appearance{ AppSettingsStore::tr("Appearance") };
+		Group wireStyles{ AppSettingsStore::tr("Wire styles") };	// T-233
 		Group language{ AppSettingsStore::tr("Language") };
 		Group navigation{ AppSettingsStore::tr("Navigation") };
 		Group shortcuts{ AppSettingsStore::tr("Shortcuts") };
@@ -341,10 +304,11 @@ namespace CircuitSimulator
 		AS::Setting undoLimit{ AppSettingsStore::tr("Undo steps (0 = unlimited)"), AppSettingsStore::kDefaultUndoLimit };
 		AS::Setting autosave{ AppSettingsStore::tr("Autosave interval in minutes (0 = off)"), AppSettingsStore::kDefaultAutosaveMinutes };
 		AS::Setting dataFolder{ AppSettingsStore::tr("Data folder (projects and examples; empty = default)"), QString() };	// T-147
-		AS::Setting theme{ AppSettingsStore::tr("Theme"), selection(themeLabels(), 0) };
-		AS::Setting uiScale{ AppSettingsStore::tr("Interface scale (next start)"), selection(scaleLabels(), 0) };
+		AS::Setting theme{ AppSettingsStore::tr("Theme"), selection(themeValues(), themeLabels(), 0) };
+		AS::Setting uiScale{ AppSettingsStore::tr("Interface scale (next start)"), selection(scaleValues(), scaleLabels(), 0) };
 		AS::Setting languageChoice{ AppSettingsStore::tr("Language (next start)"),
-									selection({ QStringLiteral("Deutsch"), QStringLiteral("English") }, systemLanguageIndex()) };
+									selection({ QStringLiteral("de"), QStringLiteral("en") }, { QStringLiteral("Deutsch"), QStringLiteral("English") },
+											  systemLanguageIndex()) };
 		AS::ListSetting libraryFolders{ AppSettingsStore::tr("Library folders") };
 		AS::Setting geometry{ QStringLiteral("geometry"), QString() };
 		AS::Setting state{ QStringLiteral("state"), QString() };
@@ -352,12 +316,15 @@ namespace CircuitSimulator
 		AS::Setting scriptUserSettings{ QStringLiteral("userSettings"), QString() };	// ScriptEngine::userSettings as compact JSON (T-206)
 		AS::ListSetting recentList{ QStringLiteral("Recent files") };	// the key since T-053
 		// T-223: the update check through GitHub Releases.
-		AS::Setting updateCheck{ AppSettingsStore::tr("Check for updates once a day"), true };
+		AS::Setting updateCheck{ AppSettingsStore::tr("Check for updates at every start"), true };
 		AS::Setting updateRepository{ AppSettingsStore::tr("GitHub repository of the releases (owner/name)"), UpdateCheck::defaultRepository() };
 		AS::Setting updateLastCheck{ QStringLiteral("lastCheck"), QString() };	// ISO 8601, UTC; empty = never
+		AS::Setting updateReopenProject{ QStringLiteral("reopenProject"), QString() };	// T-238: a file; empty = none
+		// T-233: the wire styles per signal type.
+		WireStyleSettings bitStyle{ Keys::kBit, AppSettingsStore::tr("Bit signals"), defaultWireStyles().bit };
+		WireStyleSettings intStyle{ Keys::kInt, AppSettingsStore::tr("Integer signals"), defaultWireStyles().integer };
+		WireStyleSettings realStyle{ Keys::kReal, AppSettingsStore::tr("Real signals"), defaultWireStyles().real };
 
-		std::vector<Named> named;
-		std::vector<Choice> choices;
 		std::map<QString, Shortcut> commands;
 		std::map<QUuid, Shortcut> partShortcuts;
 		std::map<QString, Navigation> navigationEntries;
@@ -396,6 +363,7 @@ namespace CircuitSimulator
 		store->m->recent.setPath(store->m_directory);
 		store->m_busy = true;
 		for (AS::SettingsGroup* group : { static_cast<AS::SettingsGroup*>(&store->m->general), static_cast<AS::SettingsGroup*>(&store->m->appearance),
+										   static_cast<AS::SettingsGroup*>(&store->m->wireStyles),
 										   static_cast<AS::SettingsGroup*>(&store->m->language), static_cast<AS::SettingsGroup*>(&store->m->navigation),
 										   static_cast<AS::SettingsGroup*>(&store->m->shortcuts),
 										   static_cast<AS::SettingsGroup*>(&store->m->parts), static_cast<AS::SettingsGroup*>(&store->m->libraries),
@@ -447,6 +415,18 @@ namespace CircuitSimulator
 				return tr("The repository must be given as owner/name, such as %1.").arg(UpdateCheck::defaultRepository());
 			return QString();
 		});
+		m->wireStyles.setValidator([this](const AS::SettingsGroup&) -> QString {
+			for (const WireStyleSettings* style : m->wireStyleSettings())
+			{
+				const QString colour = style->colour.getValue().toString().trimmed();
+				if (!colour.isEmpty() && !isColourText(colour))
+					return tr("A wire colour must be given as #rrggbb, such as #1a73e8, or left empty for the theme's colour.");
+				const double width = style->width.getValue().toDouble();
+				if (width < WireStyle::kMinWidth || width > WireStyle::kMaxWidth)
+					return tr("A wire width must be between %1 and %2 pixels.").arg(WireStyle::kMinWidth).arg(WireStyle::kMaxWidth);
+			}
+			return QString();
+		});
 		m->shortcuts.setValidator([this](const AS::SettingsGroup&) { return findClash(); });
 		m->navigation.setValidator([this](const AS::SettingsGroup&) { return findClash(); });
 		addNavigation();
@@ -454,6 +434,10 @@ namespace CircuitSimulator
 		watch(&m->undoLimit, [this]() { emit undoLimitChanged(undoLimit()); });
 		watch(&m->autosave, [this]() { emit autosaveMinutesChanged(autosaveMinutes()); });
 		watch(&m->theme, [this]() { emit themeChanged(theme()); });
+		for (WireStyleSettings* style : m->wireStyleSettings())
+			for (AS::ISetting* setting : { static_cast<AS::ISetting*>(&style->colour), static_cast<AS::ISetting*>(&style->width),
+										   static_cast<AS::ISetting*>(&style->pattern) })
+				watch(setting, [this]() { applyWireStyles(); });
 		watch(&m->libraryFolders, [this]() { emit libraryFoldersChanged(libraryFolders()); });
 		watch(&m->updateCheck, [this]() { emit updateCheckChanged(updateCheckEnabled()); });
 		watch(&m->updateRepository, [this]() { emit updateRepositoryChanged(updateRepository()); });
@@ -473,25 +457,25 @@ namespace CircuitSimulator
 
 			Impl::Shortcut key;
 			key.label = tr("%1 (%2)").arg(title, id);
-			key.setting = SettingPtr(key.label, QVariant::fromValue(entry.key));
+			key.setting = std::make_unique<AS::Setting>(key.label, QVariant::fromValue(entry.key));
+			key.setting->setKey(id);
 			AS::Setting* keySetting = key.setting.get();
 			watch(keySetting, [this, id, keySetting]() { emit shortcutChanged(id, keySetting->getValue().value<QKeySequence>()); });
 			m->navigation.add(*keySetting);
-			m->named.push_back({ keySetting, nullptr, id, key.label });
 			m->commands.emplace(id, std::move(key));
 
 			Impl::Navigation navigation;
 			navigation.secondKey.label = tr("%1, second key").arg(title);
-			navigation.secondKey.setting = SettingPtr(navigation.secondKey.label, QVariant::fromValue(entry.secondKey));
+			navigation.secondKey.setting = std::make_unique<AS::Setting>(navigation.secondKey.label, QVariant::fromValue(entry.secondKey));
+			navigation.secondKey.setting->setKey(id + QStringLiteral(".secondKey"));
 			AS::Setting* secondSetting = navigation.secondKey.setting.get();
 			watch(secondSetting, [this, id]() { emit shortcutChanged(id, shortcut(id)); });
 			m->navigation.add(*secondSetting);
-			m->named.push_back({ secondSetting, nullptr, id + QStringLiteral(".secondKey"), navigation.secondKey.label });
 
 			navigation.mouseLabel = tr("%1, mouse button").arg(title);
-			navigation.mouse = SettingPtr(navigation.mouseLabel, mouseButtonName(entry.button));
+			navigation.mouse = std::make_unique<AS::Setting>(navigation.mouseLabel, mouseButtonName(entry.button));
+			navigation.mouse->setKey(id + QStringLiteral(".mouseButton"));
 			m->navigation.add(*navigation.mouse);
-			m->named.push_back({ navigation.mouse.get(), nullptr, id + QStringLiteral(".mouseButton"), navigation.mouseLabel });
 			m->navigationEntries.emplace(id, std::move(navigation));
 		}
 	}
@@ -502,13 +486,9 @@ namespace CircuitSimulator
 			current() = nullptr;
 	}
 
-	void AppSettingsStore::watch(QObject* setting, std::function<void()> changed)
+	void AppSettingsStore::watch(AS::ISetting* setting, std::function<void()> changed)
 	{
-		// The signal by name: AppSettings does not export ISetting, so ISetting::valueChanged has no address here.
-		const QMetaObject* meta = setting->metaObject();
-		const QMetaMethod signal = meta->method(meta->indexOfSignal("valueChanged()"));
-		const QMetaMethod slot = staticMetaObject.method(staticMetaObject.indexOfSlot("onSettingChanged()"));
-		connect(setting, signal, this, slot);
+		connect(setting, &AS::ISetting::valueChanged, this, &AppSettingsStore::onSettingChanged);
 		m_watched[setting] = std::move(changed);
 	}
 
@@ -576,6 +556,7 @@ namespace CircuitSimulator
 		emit undoLimitChanged(undoLimit());
 		emit autosaveMinutesChanged(autosaveMinutes());
 		emit themeChanged(theme());
+		applyWireStyles();
 		emit libraryFoldersChanged(libraryFolders());
 		AppFolders::setUserDataChoice(dataFolder());
 		emit dataFolderChanged(dataFolder());
@@ -586,6 +567,74 @@ namespace CircuitSimulator
 	bool AppSettingsStore::save()
 	{
 		return m->settings.save();
+	}
+
+	std::vector<AS::SettingsGroup*> AppSettingsStore::dialogGroups() const
+	{
+		return { &m->general, &m->appearance, &m->wireStyles, &m->language, &m->navigation, &m->shortcuts, &m->parts, &m->libraries, &m->scripts, &m->updates };
+	}
+
+	bool AppSettingsStore::isColourText(const QString& text)
+	{
+		static const QRegularExpression colour(QStringLiteral("^#[0-9a-fA-F]{6}$"));
+		return colour.match(text.trimmed()).hasMatch();
+	}
+
+	WireStyles AppSettingsStore::wireStyles() const
+	{
+		WireStyles styles = defaultWireStyles();
+		for (const WireStyleSettings* setting : m->wireStyleSettings())
+		{
+			WireStyle& style = styles.of(setting->type);
+			const QString colour = setting->colour.getValue().toString().trimmed();
+			style.colour = isColourText(colour) ? QColor(colour) : QColor();
+			bool number = false;
+			const double width = setting->width.getValue().toDouble(&number);
+			if (number)
+				style.width = std::clamp(width, WireStyle::kMinWidth, WireStyle::kMaxWidth);
+			if (const std::optional<WirePattern> pattern = wirePatternFromName(selectionOf(setting->pattern).getSelectedValue()))
+				style.pattern = *pattern;
+		}
+		return styles;
+	}
+
+	void AppSettingsStore::setWireStyles(const WireStyles& styles)
+	{
+		if (styles == wireStyles())
+			return;
+		m_busy = true;	// one announcement for all of them
+		for (WireStyleSettings* setting : m->wireStyleSettings())
+		{
+			const WireStyle& style = styles.of(setting->type);
+			setting->colour.setValue(style.colour.isValid() ? style.colour.name(QColor::HexRgb) : QString());
+			setting->width.setValue(std::clamp(style.width, WireStyle::kMinWidth, WireStyle::kMaxWidth));
+			AS::Selection choice = selectionOf(setting->pattern);
+			const qsizetype index = choice.getValues().indexOf(wirePatternName(style.pattern));
+			if (index >= 0)
+				choice.select(size_t(index));
+			setting->pattern.setValue(QVariant::fromValue(choice));
+		}
+		m_busy = false;
+		applyWireStyles();
+		save();
+	}
+
+	bool AppSettingsStore::isWireColourSetting(const QObject* setting, QString* type) const
+	{
+		for (const WireStyleSettings* style : m->wireStyleSettings())
+			if (setting == &style->colour)
+			{
+				if (type)
+					*type = style->type;
+				return true;
+			}
+		return false;
+	}
+
+	void AppSettingsStore::applyWireStyles()
+	{
+		::CircuitSimulator::setWireStyles(wireStyles());
+		emit wireStylesChanged();
 	}
 
 	int AppSettingsStore::undoLimit() const
@@ -618,27 +667,28 @@ namespace CircuitSimulator
 
 	QString AppSettingsStore::theme() const
 	{
-		return m->choices.at(0).value();
+		return selectionOf(m->theme).getSelectedValue();
 	}
 
 	void AppSettingsStore::setTheme(const QString& theme)
 	{
-		Impl::Choice& choice = m->choices.at(0);
-		const int index = int(choice.values.indexOf(theme));
-		if (index < 0 || index == choice.index())
+		AS::Selection choice = selectionOf(m->theme);
+		const qsizetype index = choice.getValues().indexOf(theme);
+		if (index < 0 || size_t(index) == choice.getSelectedIndex())
 			return;
-		m->theme.setValue(selection(choice.labels, index));	// emits themeChanged
+		choice.select(size_t(index));
+		m->theme.setValue(QVariant::fromValue(choice));	// emits themeChanged
 		save();
 	}
 
 	int AppSettingsStore::uiScalePercent() const
 	{
-		return m->choices.at(1).value().toInt();
+		return selectionOf(m->uiScale).getSelectedValue().toInt();
 	}
 
 	QString AppSettingsStore::language() const
 	{
-		return m->choices.at(2).value();
+		return selectionOf(m->languageChoice).getSelectedValue();
 	}
 
 	QStringList AppSettingsStore::libraryFolders() const
@@ -670,13 +720,13 @@ namespace CircuitSimulator
 				continue;
 			Impl::Shortcut entry;
 			entry.label = tr("%1 (%2)").arg(command.title, command.id);
-			entry.setting = SettingPtr(entry.label, QVariant::fromValue(command.defaultShortcut));
+			entry.setting = std::make_unique<AS::Setting>(entry.label, QVariant::fromValue(command.defaultShortcut));
+			entry.setting->setKey(command.id);
 			entry.modes = (command.modes & kBothModes) != 0 ? (command.modes & kBothModes) : kBothModes;
 			const QString id = command.id;
 			AS::Setting* setting = entry.setting.get();
 			watch(setting, [this, id, setting]() { emit shortcutChanged(id, setting->getValue().value<QKeySequence>()); });
 			m->shortcuts.add(*setting);
-			m->named.push_back({ setting, nullptr, id, entry.label });
 			m->commands.emplace(id, std::move(entry));
 			added = true;
 		}
@@ -749,13 +799,13 @@ namespace CircuitSimulator
 				continue;
 			Impl::Shortcut entry;
 			entry.label = part.name;
-			entry.setting = SettingPtr(entry.label, QVariant::fromValue(part.defaultShortcut));
+			entry.setting = std::make_unique<AS::Setting>(entry.label, QVariant::fromValue(part.defaultShortcut));
+			entry.setting->setKey(part.id.toString(QUuid::WithoutBraces));
 			entry.modes = CommandFlag::EditMode;
 			const QUuid id = part.id;
 			AS::Setting* setting = entry.setting.get();
 			watch(setting, [this, id, setting]() { emit partShortcutChanged(id, setting->getValue().value<QKeySequence>()); });
 			m->parts.add(*setting);
-			m->named.push_back({ setting, nullptr, id.toString(QUuid::WithoutBraces), entry.label });
 			m->partShortcuts.emplace(id, std::move(entry));
 			added = true;
 		}
@@ -993,6 +1043,19 @@ namespace CircuitSimulator
 			return;
 		m->updateLastCheck.setValue(text);
 		save();
+	}
+
+	QString AppSettingsStore::updateReopenProject() const
+	{
+		return m->updateReopenProject.getValue().toString();
+	}
+
+	bool AppSettingsStore::setUpdateReopenProject(const QString& file)
+	{
+		if (file == m->updateReopenProject.getValue().toString())
+			return true;
+		m->updateReopenProject.setValue(file);
+		return save();
 	}
 
 	bool AppSettingsStore::isUpdateCheckSetting(const QObject* setting) const

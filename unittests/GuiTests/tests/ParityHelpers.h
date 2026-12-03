@@ -10,7 +10,10 @@
 #include <QApplication>
 #include <QImage>
 #include <QMouseEvent>
+#include <QPointer>
 #include <QTabWidget>
+#include <QToolButton>
+#include <QWindow>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -105,14 +108,36 @@ namespace ParityTestHelpers
 	}
 
 	// Makes the ribbon tab with object name `tab` current, through its tab bar.
-	inline bool selectRibbonTab(const QString& tab)
+	// I-056: waits up to `timeoutMs` for the tab to be shown and enabled (a contextual tab appears after a deferred
+	// refresh, later under load) and for the click on it to make it current.
+	inline bool selectRibbonTab(const QString& tab, int timeoutMs = 5000)
 	{
-		QWidget* page = UnitTest::Gui::find<QWidget>(tab);
-		QWidget* parent = page ? page->parentWidget() : nullptr;
-		while (parent && !qobject_cast<QTabWidget*>(parent))
-			parent = parent->parentWidget();
-		QTabWidget* tabs = qobject_cast<QTabWidget*>(parent);
-		return tabs && UnitTest::Gui::selectTab(tabs, tabs->tabText(tabs->indexOf(page)));
+		return UnitTest::Gui::waitFor([&tab]() {
+			QApplication::processEvents();
+			QWidget* page = UnitTest::Gui::find<QWidget>(tab);
+			QWidget* parent = page ? page->parentWidget() : nullptr;
+			while (parent && !qobject_cast<QTabWidget*>(parent))
+				parent = parent->parentWidget();
+			QTabWidget* tabs = qobject_cast<QTabWidget*>(parent);
+			const int index = tabs ? tabs->indexOf(page) : -1;
+			return index >= 0 && tabs->isTabVisible(index) && tabs->isTabEnabled(index)
+				&& UnitTest::Gui::selectTab(tabs, tabs->tabText(index));
+		}, timeoutMs);
+	}
+
+	// I-056: clicks the ribbon button with object name `objectName` once it is visible, enabled and its window exposed,
+	// waiting up to `timeoutMs` (the enablement follows the session's signals, later under load). False when it never
+	// becomes clickable: a button the user could not click is not clicked.
+	inline bool clickRibbonButton(const QString& objectName, int timeoutMs = 5000)
+	{
+		QPointer<QToolButton> button;
+		const bool ready = UnitTest::Gui::waitFor([&button, &objectName]() {
+			QApplication::processEvents();
+			button = UnitTest::Gui::find<QToolButton>(objectName);
+			const QWindow* handle = button ? button->window()->windowHandle() : nullptr;
+			return button && button->isVisible() && button->isEnabled() && handle && handle->isExposed();
+		}, timeoutMs);
+		return ready && button && UnitTest::Gui::click(button);
 	}
 
 	inline const Definition* rootBlock(MainWindow& window)

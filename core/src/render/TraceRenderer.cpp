@@ -4,11 +4,13 @@
 #include "simulation/Measurements.h"
 #include "simulation/Runtime.h"
 #include <QBuffer>
+#include <QCoreApplication>
 #include <QFileInfo>
 #include <QFont>
 #include <QFontMetricsF>
 #include <QLocale>
 #include <QPainter>
+#include <QPolygonF>
 #include <QSvgGenerator>
 #include <algorithm>
 #include <cmath>
@@ -63,6 +65,16 @@ namespace CircuitSimulator
 		{
 			const TracePoint* next = trace.after(time);
 			return next == trace.begin() ? nullptr : next - 1;
+		}
+
+		// A number with `digits` significant digits and no exponent (the digits before the point are all kept).
+		QString significant(double value, int digits)
+		{
+			const double magnitude = std::abs(value);
+			const int before = magnitude >= 1.0 ? int(std::floor(std::log10(magnitude))) + 1 : 1;
+			QLocale locale;
+			locale.setNumberOptions(QLocale::OmitGroupSeparator);
+			return locale.toString(value, 'g', std::max(digits, before));
 		}
 
 		// "0.5 s", "12 s", "1.25 ms" for the axis and the readouts.
@@ -319,11 +331,16 @@ namespace CircuitSimulator
 		return kind == LaneKind::Number ? kNumberHeight : kBarHeight;
 	}
 
+	int TraceRenderer::heightOf(LaneKind kind) const
+	{
+		return m_compact && kind == LaneKind::Number ? kCompactNumberHeight : laneHeight(kind);
+	}
+
 	int TraceRenderer::preferredHeight() const
 	{
 		int height = kTopMargin + kAxisHeight;
 		for (const LaneKind kind : m_kinds)
-			height += laneHeight(kind);
+			height += heightOf(kind);
 		return height;
 	}
 
@@ -333,14 +350,14 @@ namespace CircuitSimulator
 		result.from = view.from;
 		result.to = view.to > view.from ? view.to : view.from + 1.0;
 		const QFontMetricsF metrics(diagramFont());
-		double names = kMinNameWidth;
+		double names = m_compact ? double(kCompactNameWidth) : kMinNameWidth;
 		for (const TimingLane& lane : m_lanes)
 			names = std::max(names, metrics.horizontalAdvance(lane.name) + 2 * kNamePadding);
 		names = std::min(names, std::min(kMaxNameWidth, size.width() / 3));
 		double y = kTopMargin;
 		for (std::size_t k = 0; k < m_lanes.size(); ++k)
 		{
-			const double height = laneHeight(m_kinds[k]);
+			const double height = heightOf(m_kinds[k]);
 			result.lanes.push_back(QRectF(0, y, size.width(), height));
 			y += height;
 		}
@@ -360,6 +377,12 @@ namespace CircuitSimulator
 		painter.save();
 		painter.setFont(font);
 		painter.fillRect(QRectF(QPointF(0, 0), size), m_theme.bg);
+		// The highlighted lanes (T-232: the selected wire's net): the row tinted in the selection colour.
+		QColor tint = m_theme.sel;
+		tint.setAlpha(48);
+		for (std::size_t k = 0; k < m_lanes.size() && k < box.lanes.size(); ++k)
+			if (m_lanes[k].highlighted)
+				painter.fillRect(QRectF(0, box.lanes[k].top(), size.width(), box.lanes[k].height()), tint);
 
 		// Grid and axis.
 		painter.setRenderHint(QPainter::Antialiasing, false);
@@ -575,6 +598,47 @@ namespace CircuitSimulator
 			painter.setPen(m_theme.bg);
 			painter.drawText(tag, Qt::AlignCenter, label);
 		}
+		if (cursors.size() >= 2 && std::isfinite(cursors[0]) && std::isfinite(cursors[1]))
+			paintDelta(painter, layout, cursors[0], cursors[1]);
+		painter.restore();
+	}
+
+	void TraceRenderer::paintDelta(QPainter& painter, const Layout& layout, double first, double second) const
+	{
+		constexpr double kHead = 5.0;	// px, an arrowhead's length
+		const QFontMetricsF metrics(diagramFont());
+		const double x1 = layout.xOf(std::min(first, second));
+		const double x2 = layout.xOf(std::max(first, second));
+		const double left = std::max(x1, layout.plot.left());
+		const double right = std::min(x2, layout.plot.right());
+		if (right < left)
+			return;	// both cursors outside the plot on one side
+		const double y = layout.plot.top() + 1.5 * metrics.height() + 2;	// below the cursor labels; the text box centred on it
+		painter.save();
+		painter.setRenderHint(QPainter::Antialiasing, true);
+		if (right - left > 2 * kHead)
+		{
+			painter.setPen(QPen(m_theme.label, 1));
+			painter.drawLine(QPointF(left, y), QPointF(right, y));
+			painter.setPen(Qt::NoPen);
+			painter.setBrush(m_theme.label);
+			if (x1 >= layout.plot.left() - 0.5)
+				painter.drawPolygon(QPolygonF({ QPointF(left, y), QPointF(left + kHead, y - kHead / 2), QPointF(left + kHead, y + kHead / 2) }));
+			if (x2 <= layout.plot.right() + 0.5)
+				painter.drawPolygon(QPolygonF({ QPointF(right, y), QPointF(right - kHead, y - kHead / 2), QPointF(right - kHead, y + kHead / 2) }));
+		}
+		const QString text = deltaText(second - first);
+		const double width = metrics.horizontalAdvance(text) + 6;
+		double x = (left + right - width) / 2;	// between the lines when it fits, else right of them, else left
+		if (width > right - left - 2 * kHead)
+			x = right + 4 + width <= layout.plot.right() ? right + 4 : left - 4 - width;
+		x = std::clamp(x, layout.plot.left(), std::max(layout.plot.left(), layout.plot.right() - width));
+		const QRectF box(x, y - metrics.height() / 2, width, metrics.height());	// interrupts the arrow between the lines
+		QColor back = m_theme.bg;
+		back.setAlpha(220);
+		painter.fillRect(box, back);
+		painter.setPen(m_theme.label);
+		painter.drawText(box, Qt::AlignCenter, text);
 		painter.restore();
 	}
 
@@ -648,6 +712,47 @@ namespace CircuitSimulator
 			ticks.push_back(std::abs(tick) < step * 1e-9 ? 0.0 : tick);
 		}
 		return ticks;
+	}
+
+	QString TraceRenderer::durationText(double seconds)
+	{
+		const double magnitude = std::abs(seconds);
+		if (magnitude < kTimeEpsilon)
+			return QStringLiteral("0 s");
+		if (magnitude >= 1.0)
+			return significant(seconds, 4) + QStringLiteral(" s");
+		if (magnitude >= 1e-3)
+			return significant(seconds * 1e3, 4) + QStringLiteral(" ms");
+		return significant(seconds * 1e6, 4) + QStringLiteral(" µs");
+	}
+
+	QString TraceRenderer::frequencyText(double hertz)
+	{
+		const double magnitude = std::abs(hertz);
+		if (magnitude >= 1e6)
+			return significant(hertz / 1e6, 4) + QStringLiteral(" MHz");
+		if (magnitude >= 1e3)
+			return significant(hertz / 1e3, 4) + QStringLiteral(" kHz");
+		return significant(hertz, 4) + QStringLiteral(" Hz");
+	}
+
+	QString TraceRenderer::deltaText(double seconds)
+	{
+		QString text = QCoreApplication::translate("CircuitSimulator::TraceRenderer", "Δt = %1").arg(durationText(seconds));
+		if (std::abs(seconds) >= kTimeEpsilon)
+			text += QStringLiteral("   ") + QCoreApplication::translate("CircuitSimulator::TraceRenderer", "1/Δt = %1").arg(frequencyText(1.0 / std::abs(seconds)));
+		return text;
+	}
+
+	TraceRenderer::Zoom TraceRenderer::zoomTime(double from, double width, double anchor, double factor, double end)
+	{
+		Zoom zoom;
+		const double widest = std::max(kMinWindow, end);
+		const double current = width > 0 ? width : widest;
+		zoom.width = std::clamp(current * factor, kMinWindow, widest);
+		zoom.from = anchor - (anchor - from) * zoom.width / current;
+		zoom.from = std::clamp(zoom.from, 0.0, std::max(0.0, end - zoom.width));
+		return zoom;
 	}
 
 	QByteArray TraceRenderer::svg(const QSize& size, const TimingView& view, const QString& title) const

@@ -504,6 +504,13 @@
                         "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
                         "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
                     }
+                },
+                {
+                    "revision": 7,
+                    "text": {
+                        "de": "Beim Öffner überkreuzen sich bewegter und fester Kontakt leicht an der Stelle, wo sie sich berühren (SN EN 60617).",
+                        "en": "The break contact is drawn with the moving and the fixed contact crossing slightly where they meet (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -548,7 +555,7 @@
                     "y": 2
                 }
             ],
-            "revision": 6,
+            "revision": 7,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -571,7 +578,7 @@
                             "type": "line"
                         },
                         {
-                            "points": "0,-0.6 0.45,-0.6",
+                            "points": "0,-0.6 0.6,-0.6",
                             "type": "line"
                         },
                         {
@@ -598,7 +605,7 @@
                             ],
                             "shapes": [
                                 {
-                                    "points": "0,0.6 0.45,-0.6",
+                                    "points": "0,0.6 0.5,-0.73",
                                     "type": "line"
                                 }
                             ],
@@ -2191,6 +2198,9 @@
     ],
     "format": "CircuitSimulator",
     "formatVersion": 2,
+    "properties": {
+        "titleBlock": "compact"
+    },
     "root": "5b03043d-246c-5439-a522-4a530afd77d1",
     "writtenBy": "0.4.0"
 }

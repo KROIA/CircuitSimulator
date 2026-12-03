@@ -1,6 +1,6 @@
 // @file BusNets.cpp
 // @brief busNets(): the bus and domain of the pins of each drawn net, the bus wires and the mismatch markers; cached.
-#include "render/BusNets.h"
+#include "model/BusNets.h"
 #include "model/Bus.h"
 #include "model/Keys.h"
 #include <algorithm>
@@ -24,6 +24,7 @@ namespace CircuitSimulator
 			QPointF position;
 			Id sheet = 0;
 			QString signalType;	// a logic pin's (signalTypeOf()); empty on other domains
+			PinRef ref;
 		};
 
 		BusNets compute(const Project& project, const Definition& block)
@@ -60,7 +61,7 @@ namespace CircuitSimulator
 					if (decl == known->second.end())
 						continue;
 					NetPin pin{ domainOf(decl->domain), decl->busType, nullptr, QPointF(instance.pinPosition(*decl)), placed->second.first,
-								signalTypeOf(*decl) };
+								signalTypeOf(*decl), ref };
 					if (part->kind() == Definition::Kind::Part && part->behaviour == Keys::kPort)
 					{
 						if (!ports)
@@ -114,8 +115,20 @@ namespace CircuitSimulator
 				if (std::any_of(pins.begin(), pins.end(), [&domain](const NetPin& pin) { return pin.domain != domain; }))
 					marker(QStringLiteral("compile.mixedDomains"));
 				else if (domain == Keys::kLogic)
+				{
+					const QString& type = pins.front().signalType;
 					for (const Id id : net.wires)
-						result.logicWires.emplace(id, pins.front().signalType);
+						result.logicWires.emplace(id, type);
+					for (const Id id : net.labels)
+						result.logicLabels.emplace(id, type);
+					BusNets::LogicNet logic;
+					for (std::size_t k = 0; k < pins.size(); ++k)
+					{
+						result.logicPins.emplace(pins[k].ref, type);
+						logic.pins.emplace_back(pins[k].ref, pins[k].signalType);
+					}
+					result.logicNets.push_back(std::move(logic));
+				}
 			}
 			return result;
 		}
@@ -145,9 +158,14 @@ namespace CircuitSimulator
 		constexpr std::size_t kCacheSize = 8;	// blocks kept; a view draws one, a session has a few open
 	}
 
+	BusNets computeBusNets(const Project& project, const Definition& block)
+	{
+		return compute(project, block);
+	}
+
 	std::shared_ptr<const BusNets> busNets(const Project& project, const Definition& block)
 	{
-		CS_RENDER_PROFILING_FUNCTION(CS_COLOR_STAGE_3);
+		CS_MODEL_PROFILING_FUNCTION(CS_COLOR_STAGE_3);
 		std::vector<quint64> revisions;
 		revisions.reserve(project.definitions().size() + 1);
 		revisions.push_back(block.stamp());
@@ -166,7 +184,7 @@ namespace CircuitSimulator
 			return cache.front().nets;
 		}
 
-		CS_RENDER_PROFILING_BLOCK("compute bus nets", CS_COLOR_STAGE_4);
+		CS_MODEL_PROFILING_BLOCK("compute bus nets", CS_COLOR_STAGE_4);
 		auto nets = std::make_shared<const BusNets>(compute(project, block));
 		cache.erase(std::remove_if(cache.begin(), cache.end(), [&](const Entry& entry) { return entry.block == block.id(); }), cache.end());
 		cache.insert(cache.begin(), Entry{ block.id(), std::move(revisions), std::move(buses), nets });

@@ -5,11 +5,13 @@
 #pragma once
 
 #include "render/AnimationState.h"
-#include "render/BusNets.h"
+#include "model/BusNets.h"
 #include "render/HitTest.h"
+#include "render/LogicPreview.h"
 #include "render/Overlays.h"
 #include "render/PageRenderer.h"
 #include "render/Probe.h"
 #include "render/ReportPages.h"
 #include "render/SheetRenderer.h"
 #include "render/Theme.h"
+#include "render/WireStyles.h"

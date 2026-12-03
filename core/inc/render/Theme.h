@@ -48,6 +48,11 @@ namespace CircuitSimulator
 		QColor logicHigh;
 		QColor logicLow;
 		QColor logicData;
+		// Logic wires in edit mode and on paper by signal type (T-233, D-072; render/WireStyles.h: the user's colour
+		// comes first): bit, int, real. Distinct from each other and from ink, at least 3:1 against `bg`.
+		QColor bitWire;
+		QColor intWire;
+		QColor realWire;
 		double busWidth = 0.3;	// line width of a bus wire and a fan-out's bus bar, grid units (T-081)
 		bool showGrid = true;
 

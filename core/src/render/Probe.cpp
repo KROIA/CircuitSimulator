@@ -2,7 +2,7 @@
 // @brief probe(): hit test, then the node, element and signal values of the frame.
 #include "render/Probe.h"
 #include "model/Bus.h"
-#include "render/BusNets.h"
+#include "model/BusNets.h"
 #include "Geometry.h"
 #include <QLocale>
 

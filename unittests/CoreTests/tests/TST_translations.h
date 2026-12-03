@@ -128,7 +128,10 @@ private:
 					return true;
 			return false;
 		};
-		TEST_ASSERT(has("CircuitSimulator::MainWindow", "File"));
+		TEST_ASSERT(has("CircuitSimulator::MainWindow", "Open a project, or an example through File > Open Example."));
+		TEST_ASSERT(has("CircuitSimulator::WindowFeedback", "%1 failed"));	// T-226: failures and Check
+		TEST_ASSERT(has("CircuitSimulator::WindowCommands", "New Block"));	// T-226: the window's own commands and actions
+		TEST_ASSERT(has("CircuitSimulator::MainRibbon", "File"));	// T-226: the ribbon's texts
 		TEST_ASSERT(has("Commands", "Start Simulation"));
 		TEST_ASSERT(has("Commands", "Copy as Image"));
 	}

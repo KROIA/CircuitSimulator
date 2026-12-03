@@ -398,6 +398,9 @@ namespace CircuitSimulator
 		// T-221: the contacts of a pushbutton, switch or position switch (takesContactList()) in this one symbol, left to
 		// right, true = normally open; empty = the definition's own. Project::definitionOf() gives the part these make.
 		std::vector<bool> contacts;
+		// T-234: the number of inputs of an AND, OR, NAND or NOR gate (takesInputCount()) in this one symbol; 0 = the
+		// definition's own. Project::definitionOf() gives the part it makes.
+		int inputs = 0;
 
 		Id device() const { return m_device; }
 		const std::map<Id, QString>& terminalOverrides() const { return m_terminalOverrides; }	// pin id -> designation
@@ -702,6 +705,26 @@ namespace CircuitSimulator
 	// The file and script texts of one contact: "no", "nc"; and back (nullopt for any other text).
 	CIRCUIT_SIMULATOR_API QString contactTypeName(bool normallyOpen);
 	CIRCUIT_SIMULATOR_API std::optional<bool> contactTypeOf(const QString& name);
+
+	// Gate inputs (T-234, D-073, Review 4 item 11): an AND, OR, NAND or NOR gate whose instance sets its own number of
+	// inputs (Instance::inputs), kMinInputs to kMaxInputs, in its one symbol.
+	constexpr int kMinInputs = 2;
+	constexpr int kMaxInputs = 8;
+	// A part that takes an input count: a Gate part of kind and, or, nand or nor that has a symbol, whose pins are all
+	// logic: its inputs IN1..INn (kMinInputs <= n <= kMaxInputs), INk at (-3, 2k - 3), and one output OUT. XOR ("=1")
+	// and NOT do not.
+	CIRCUIT_SIMULATOR_API bool takesInputCount(const Definition& part);
+	// The inputs the part `part` has of its own (its IN pins); 0 when it takes no input count.
+	CIRCUIT_SIMULATOR_API int ownInputs(const Definition& part);
+	// The inputs `instance` shows: its count, else those of its definition (`part`, the definition it names); 0 when the
+	// part takes no input count.
+	CIRCUIT_SIMULATOR_API int inputsOf(const Definition& part, const Instance& instance);
+	// The part `part` with `inputs` inputs (takesInputCount(), clamped to kMinInputs..kMaxInputs): the same id; the
+	// inputs IN1..INn 2 grid apart down the left side, the ones it keeps with their own pin ids (so their wires stay), a
+	// new INk with the id after the part's largest pin id, counted on from its own inputs (an AND's IN3 is pin 4, as on
+	// the former 3-input variant); OUT kept. Every symbol is redrawn: the body rectangle (-2,-2)..(2, 2n - 2) and one
+	// lead (-3, y)..(-2, y) per input, the bounds grown (or shrunk) by 2 per input; its other shapes and texts stay.
+	CIRCUIT_SIMULATOR_API Definition withInputs(const Definition& part, int inputs);
 	// The body size of a block as pinsOf() lays it out: the appearance size, a side of 0 sized from the ports.
 	CIRCUIT_SIMULATOR_API QSize blockSize(const Project& project, const Definition& block);
 	// The placement of every port's outer pin as pinsOf() lays it out, the automatic ones included (stored ones keep
@@ -783,8 +806,8 @@ namespace CircuitSimulator
 	inline bool operator==(const Instance& a, const Instance& b)
 	{
 		return a.id() == b.id() && a.device() == b.device() && a.terminalOverrides() == b.terminalOverrides()
-			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts, a.extra, a.analogValues, a.contacts)
-				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts, b.extra, b.analogValues, b.contacts);
+			&& std::tie(a.definition, a.position, a.rotation, a.mirrored, a.parameters, a.actions, a.texts, a.extra, a.analogValues, a.contacts, a.inputs)
+				   == std::tie(b.definition, b.position, b.rotation, b.mirrored, b.parameters, b.actions, b.texts, b.extra, b.analogValues, b.contacts, b.inputs);
 	}
 	inline bool operator==(const Label& a, const Label& b)
 	{

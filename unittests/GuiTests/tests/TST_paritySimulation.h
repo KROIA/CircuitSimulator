@@ -362,7 +362,7 @@ private:
 		TEST_COMPARE(ones(modeGlyph(window, kExampleMotorCentre)), 0);	// edit mode: no Y, no delta
 
 		TEST_ASSERT(selectRibbonTab(QStringLiteral("ribbon.tab.simulation")));
-		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.sim.start")));
+		TEST_ASSERT(ParityTestHelpers::clickRibbonButton(QStringLiteral("ribbon.sim.start")));
 		TEST_ASSERT(session.context().simulating());
 		TEST_ASSERT(advance(session, 0.05));
 		TEST_ASSERT(!flag(session, QStringLiteral("M1.on")));
@@ -417,7 +417,7 @@ private:
 		for (const char* off : { "K1.output", "K2.output", "K3.output", "T1.output", "M1.on" })
 			TEST_ASSERT_M(!flag(session, QString::fromLatin1(off)), std::string(off) + " off");
 		TEST_COMPARE(ones(modeGlyph(window, kExampleMotorCentre)), 0);
-		TEST_ASSERT(UnitTest::Gui::click(UnitTest::Gui::find<QToolButton>("ribbon.sim.stop")));
+		TEST_ASSERT(ParityTestHelpers::clickRibbonButton(QStringLiteral("ribbon.sim.stop")));
 		TEST_ASSERT(!session.context().simulating());
 	}
 

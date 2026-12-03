@@ -31,6 +31,7 @@ namespace CircuitSimulator
 		QString unit;	// numbers: "V" (potential), "A" (pin current); empty for other signals
 		Trace trace;
 		QString logic;	// a logic pin's net (T-201): its type, Keys::kBit, kInt or kReal; empty for any other signal
+		bool highlighted = false;	// T-232: the lane of the selected wire; its row is tinted in the selection colour
 	};
 
 	// The part of the time axis a diagram shows.
@@ -55,6 +56,9 @@ namespace CircuitSimulator
 	//   Logic lanes (T-201, D-065 Q6; TimingLane::logic): a bit as a timing bar (high while 1, low while 0), an int or real
 	//   net as a step line like a number; on both, X is a hatched full-height bar in `warn` and Z a line at mid-level.
 	// Cursors are vertical lines in the theme's selection (cursor 1) and highlight (cursor 2) colours, labelled 1 and 2.
+	// With both set (T-229), a dimension arrow between them below the labels carries deltaText ("Δt = 3 s   1/Δt =
+	// 0.3333 Hz") on the background colour, between the lines when it fits, else beside them; a
+	// cursor outside the plot ends the arrow at the plot's edge without a head there.
 	// The themes: the sheet's Dark, Light and Print tokens (background, grid, label, border) with eight lane colours
 	// from them. Exports use Print (A15).
 	class CIRCUIT_SIMULATOR_API TraceRenderer
@@ -75,6 +79,7 @@ namespace CircuitSimulator
 		static constexpr int kTopMargin = 4;		// px above the first lane
 		static constexpr int kRightMargin = 14;		// px right of the plot
 		static constexpr int kExportWidth = 1200;	// px, the default width of an export
+		static constexpr double kMinWindow = 0.01;	// s, the narrowest window zoomTime gives (T-229)
 
 		// Where things are for a size and a view.
 		struct Layout
@@ -99,6 +104,13 @@ namespace CircuitSimulator
 		// The height that shows every lane at its height, with the axis.
 		int preferredHeight() const;
 
+		// T-235: the compact form of the logic block previews (LogicPreview.h): the name column at least
+		// kCompactNameWidth px wide (else 90 px) and number lanes kCompactNumberHeight px high (else kNumberHeight).
+		static constexpr int kCompactNameWidth = 36;
+		static constexpr int kCompactNumberHeight = 52;
+		void setCompact(bool compact) { m_compact = compact; }
+		bool compact() const { return m_compact; }
+
 		Layout layout(const QSizeF& size, const TimingView& view) const;
 		// Background, names, grid, waveforms, axis and the view's cursors.
 		void paint(QPainter& painter, const QSizeF& size, const TimingView& view) const;
@@ -115,14 +127,34 @@ namespace CircuitSimulator
 		// Tick times from `from` to `to`: steps of 1, 2 or 5 x 10^n s, at most `maxTicks` of them (at least 2).
 		static std::vector<double> niceTicks(double from, double to, int maxTicks);
 
+		// T-229: a duration with 4 significant digits in s, ms or µs ("2.5 s", "25 ms"); a frequency in Hz, kHz or MHz;
+		// the cursor distance as "Δt = <duration>   1/Δt = <frequency>" (the frequency of |Δt|, left out when Δt is 0).
+		static QString durationText(double seconds);
+		static QString frequencyText(double hertz);
+		static QString deltaText(double seconds);
+
+		// T-229: the window `width` s (0: all, taken as `end`) starting at `from`, zoomed by `factor` (< 1 narrower)
+		// around the time `anchor`, which stays where it is: the width is kept within kMinWindow .. `end` (the recorded
+		// end, at least kMinWindow), the start within 0 .. end - width.
+		struct Zoom
+		{
+			double from = 0.0;
+			double width = 1.0;
+		};
+		static Zoom zoomTime(double from, double width, double anchor, double factor, double end);
+
 		// The diagram as SVG (size in px) and as an image.
 		QByteArray svg(const QSize& size, const TimingView& view, const QString& title) const;
 		QImage image(const QSize& size, const TimingView& view) const;
 
 	private:
+		void paintDelta(QPainter& painter, const Layout& layout, double first, double second) const;
+		int heightOf(LaneKind kind) const;
+
 		std::vector<TimingLane> m_lanes;
 		std::vector<LaneKind> m_kinds;
 		const Theme& m_theme;
+		bool m_compact = false;
 	};
 
 	// The lane of `ref` in `frame` (its trace; unit V for a potential, A for a pin current), named `name`. An empty trace

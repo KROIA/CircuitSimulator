@@ -34,8 +34,20 @@ namespace CircuitSimulator
 		std::set<PinRef> pins;			// the bus pins of the block's sheets
 		std::vector<Marker> markers;	// in net order
 		// A wire on a single-conductor net whose pins are all logic pins (T-201) -> the signal type of its first pin
-		// (signalTypeOf(); a Port's: its signalType parameter): drawn at 0.7 x the wire width, no flow dots.
+		// (signalTypeOf(); a Port's: its signalType parameter), the net's type (T-233, D-072): drawn in the wire style
+		// of that type (render/WireStyles.h), no flow dots. A net without pins has no type (no entry) until a typed pin
+		// joins it.
 		std::map<Id, QString> logicWires;
+		// The same for the pins and the labels of a logic net (T-233: the wire tool's preview takes its start's type).
+		std::map<PinRef, QString> logicPins;
+		std::map<Id, QString> logicLabels;
+		// A logic net (as above) with the signal type of each of its pins, in net order (T-233: the edit-time type check,
+		// Transaction::logicTypeMismatch). Its type is the first pin's; a net of an older file may hold several types.
+		struct LogicNet
+		{
+			std::vector<std::pair<PinRef, QString>> pins;
+		};
+		std::vector<LogicNet> logicNets;
 
 		bool isBusWire(Id wire) const { return wires.count(wire) != 0; }
 		bool isLogicWire(Id wire) const { return logicWires.count(wire) != 0; }
@@ -44,4 +56,7 @@ namespace CircuitSimulator
 	// The bus nets of `block`. Cached (like junctionDots()): computed again only when `block`, a definition of
 	// `project` or the project's bus types changed.
 	CIRCUIT_SIMULATOR_API std::shared_ptr<const BusNets> busNets(const Project& project, const Definition& block);
+	// The same, computed without the cache (T-233: the type check looks at a block as it was before a transaction, a copy
+	// that has the stamp of the old content while the project already holds the new one).
+	CIRCUIT_SIMULATOR_API BusNets computeBusNets(const Project& project, const Definition& block);
 }

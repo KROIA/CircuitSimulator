@@ -180,7 +180,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		TEST_ASSERT(newProject(window));
 		ProjectSession& session = window.session();
 		const Id sheet = session.context().sheet;
@@ -206,8 +206,7 @@ private:
 		if (!offered)
 			return;
 		const int steps = session.undoStack().count();
-		offered->setFocus();	// setSpinValue ends with editingFinished
-		TEST_ASSERT(UnitTest::Gui::setSpinValue(offered, 1));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::commitSpinValue(offered, 1));	// one editingFinished (I-056)
 		TEST_ASSERT(UnitTest::Gui::waitFor([&]() {
 			QApplication::processEvents();
 			const Device* device = rootBlock(window)->device(rootBlock(window)->instance(coil)->device());
@@ -263,7 +262,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		Fixture f;
 		TEST_ASSERT(twoSheets(window, f));
 		SheetView& view = window.sheetView();
@@ -296,7 +295,7 @@ private:
 		ForeignInputGuardTestHelpers::ForeignInputGuard guard;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		Fixture f;
 		TEST_ASSERT(twoSheets(window, f));
 		SheetView& view = window.sheetView();
@@ -327,7 +326,7 @@ private:
 		using namespace DevicesUiTestHelpers;
 
 		MainWindow window;
-		TEST_ASSERT(UnitTest::Gui::showAndWait(&window));
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(window));
 		Fixture f;
 		TEST_ASSERT(twoSheets(window, f));
 		QDockWidget* dock = window.findChild<QDockWidget*>(QStringLiteral("dock.project"));

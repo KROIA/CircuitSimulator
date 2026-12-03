@@ -1157,6 +1157,13 @@
                         "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
                         "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
                     }
+                },
+                {
+                    "revision": 7,
+                    "text": {
+                        "de": "Beim Öffner überkreuzen sich bewegter und fester Kontakt leicht an der Stelle, wo sie sich berühren (SN EN 60617).",
+                        "en": "The break contact is drawn with the moving and the fixed contact crossing slightly where they meet (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -1174,7 +1181,7 @@
             "origin": {
                 "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
                 "name": "Electrical basics",
-                "revision": 6
+                "revision": 7
             },
             "parameters": [
                 {
@@ -1206,7 +1213,7 @@
                     "y": 2
                 }
             ],
-            "revision": 6,
+            "revision": 7,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1229,7 +1236,7 @@
                             "type": "line"
                         },
                         {
-                            "points": "0,-0.6 0.45,-0.6",
+                            "points": "0,-0.6 0.6,-0.6",
                             "type": "line"
                         },
                         {
@@ -1256,7 +1263,7 @@
                             ],
                             "shapes": [
                                 {
-                                    "points": "0,0.6 0.45,-0.6",
+                                    "points": "0,0.6 0.5,-0.73",
                                     "type": "line"
                                 }
                             ],
@@ -1781,6 +1788,13 @@
                         "de": "Der Kontaktspiegel sitzt links unter den Anschlüssen, frei von den Leitungen, die von ihnen abgehen.",
                         "en": "The contact mirror sits below and left of the terminals, clear of the wires that leave them."
                     }
+                },
+                {
+                    "revision": 3,
+                    "text": {
+                        "de": "Beim Öffner überkreuzen sich bewegter und fester Kontakt leicht an der Stelle, wo sie sich berühren (SN EN 60617).",
+                        "en": "The break contact is drawn with the moving and the fixed contact crossing slightly where they meet (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -1798,7 +1812,7 @@
             "origin": {
                 "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
                 "name": "Electrical basics",
-                "revision": 2
+                "revision": 3
             },
             "parameters": [
                 {
@@ -1927,7 +1941,7 @@
                     "y": 2
                 }
             ],
-            "revision": 2,
+            "revision": 3,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -2253,7 +2267,7 @@
                             "type": "line"
                         },
                         {
-                            "points": "6,-0.6 6.45,-0.6",
+                            "points": "6,-0.6 6.6,-0.6",
                             "type": "line"
                         },
                         {
@@ -2278,7 +2292,7 @@
                             ],
                             "shapes": [
                                 {
-                                    "points": "6,0.6 6.45,-0.6",
+                                    "points": "6,0.6 6.5,-0.73",
                                     "type": "line"
                                 }
                             ],
@@ -3794,6 +3808,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 5,
+                    "text": {
+                        "de": "Kein Schützzeichen (Halbkreis) mehr an den festen Kontakten.",
+                        "en": "No contactor mark (semicircle) on the fixed contacts any more."
+                    }
                 }
             ],
             "description": {
@@ -3811,7 +3832,7 @@
             "origin": {
                 "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
                 "name": "Electrical basics",
-                "revision": 4
+                "revision": 5
             },
             "parameters": [
                 {
@@ -3871,7 +3892,7 @@
                     "y": 2
                 }
             ],
-            "revision": 4,
+            "revision": 5,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -4020,27 +4041,6 @@
                                 }
                             ],
                             "type": "group"
-                        },
-                        {
-                            "center": "-2,-0.6",
-                            "radius": 0.2,
-                            "start": 0,
-                            "sweep": 180,
-                            "type": "arc"
-                        },
-                        {
-                            "center": "0,-0.6",
-                            "radius": 0.2,
-                            "start": 0,
-                            "sweep": 180,
-                            "type": "arc"
-                        },
-                        {
-                            "center": "2,-0.6",
-                            "radius": 0.2,
-                            "start": 0,
-                            "sweep": 180,
-                            "type": "arc"
                         }
                     ],
                     "texts": [
@@ -5841,15 +5841,12 @@
     "formatVersion": 2,
     "properties": {
         "modified": "2026-11-26T00:00:00Z",
-        "title": "Protective devices"
+        "title": "Protective devices",
+        "titleBlock": "compact"
     },
     "root": "d88ee0db-2590-4b7e-9286-170e82792bc1",
     "scope": {
         "traces": [
-            {
-                "instance": 10,
-                "name": "current"
-            },
             {
                 "instance": 8,
                 "name": "tripped"

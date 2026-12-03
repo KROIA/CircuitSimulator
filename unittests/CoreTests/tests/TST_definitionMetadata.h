@@ -274,6 +274,8 @@ private:
 	// The examples embed copies of library parts. Since their re-sync in T-224 every copy is the library's, at its
 	// revision (an embedded copy with an origin differs only by it, and the origin names that revision), so no example
 	// offers "a newer version in the library" when it is opened, and file.updateDefinitions has nothing to replace.
+	// T-236 re-synced them again after the T-230 contact symbols and the T-234 gates (2 to 8 inputs), so no copy may
+	// be older than the library's part.
 	TEST_FUNCTION(examplePartsEqualLibrary)
 	{
 		TEST_START;

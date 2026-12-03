@@ -52,10 +52,14 @@ namespace CircuitSimulator
 	// a bound key as shortcut text: a toggle action (a mouse or key source in Toggle mode) runs sim.input {kind toggle};
 	// a momentary one is a short press, sim.input {value true} at the next step and {value false} at the shown frame's
 	// time + 0.2 s of simulated time (so it acts while paused and at any speed, and lands in the stimulus log; the
-	// document does not change). Then "Add to Scope" with the part's signals (the behaviour's, compile's
-	// behaviourSignals) and its logic pins (T-201: "K1.OUT", the pin's net), each running scope.add {signal} with its
+	// document does not change). Then "Add to Scope" with the part's signals the Scope can show (the behaviour's,
+	// compile's behaviourSignals, that are scopeable(): booleans and enumerations, T-231) and its logic pins (T-201: "K1.OUT", the pin's net), each running scope.add {signal} with its
 	// notation; "All Signals" adds them all. The menu itself
 	// operates nothing; a right click elsewhere, or on a part with neither, opens no menu.
+	// Nets (T-232): a press on a wire or a label (no part there) selects it, nothing more (no editing; the press still
+	// pans), so the Scope highlights its net's lane. A right click on a wire or label of a logic net selects it and opens
+	// "operate.contextMenu" with the one entry "Add <net> to Scope" ("operate.menu.scope.net", scope.add with
+	// ScopePanel::netNotation()); on a power net no menu.
 	// In edit mode, and on a view that shows no instance of the simulated tree (livePath is nullopt), it takes nothing.
 	class CIRCUIT_SIMULATOR_API OperateTool : public SheetTool
 	{

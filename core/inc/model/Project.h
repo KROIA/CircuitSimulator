@@ -144,7 +144,8 @@ namespace CircuitSimulator
 	// One lane of the saved Scope (T-174): a signal by ids, not by notation (03 section 6: bindings store ids, so a
 	// rename keeps them). The fields are those of SignalRef (simulation/SignalNotation.h): a signal or action value
 	// `name` of the part `instance`, the command `name` of `device`, the potential or current of `pin` of `instance`,
-	// the measured quantity `name` (p q s pf u i) of the part `instance` (I-043).
+	// the measured quantity `name` (p q s pf u i) of the part `instance` (I-043). `alias` (T-229, D-071) is the lane's
+	// name in the panel and the exports when not empty; the notation is used otherwise.
 	struct ScopeTrace
 	{
 		enum class Kind
@@ -153,7 +154,8 @@ namespace CircuitSimulator
 			Command,
 			Potential,
 			Current,
-			Measure
+			Measure,
+			Net		// T-232: the net of the wire or label `instance` (SignalRef::Kind::Net)
 		};
 
 		std::vector<Id> path;	// block instances from the root; empty = inside the root
@@ -162,12 +164,18 @@ namespace CircuitSimulator
 		Id instance = 0;
 		Id pin = 0;
 		QString name;
+		QString alias;		// empty: the notation (T-229)
 		QJsonObject extra;	// unknown keys (T-022)
 
 		bool operator==(const ScopeTrace& other) const
 		{
-			return std::tie(path, kind, device, instance, pin, name, extra)
-				== std::tie(other.path, other.kind, other.device, other.instance, other.pin, other.name, other.extra);
+			return std::tie(path, kind, device, instance, pin, name, alias, extra)
+				== std::tie(other.path, other.kind, other.device, other.instance, other.pin, other.name, other.alias, other.extra);
+		}
+		// The same signal (alias and unknown keys aside).
+		bool sameSignal(const ScopeTrace& other) const
+		{
+			return std::tie(path, kind, device, instance, pin, name) == std::tie(other.path, other.kind, other.device, other.instance, other.pin, other.name);
 		}
 	};
 
@@ -252,13 +260,16 @@ namespace CircuitSimulator
 
 		// The definition `instance` places as it shows it: definition(instance.definition), or for an instance with a
 		// contact list (T-221, Instance::contacts) on a part that takes one, that part with those contacts (withContacts():
-		// the same id, its own pins and symbol). The latter is made on first use and kept until the part's content changes
+		// the same id, its own pins and symbol); for an instance with an input count (T-234, Instance::inputs) on a gate
+		// that takes one, that gate with those inputs (withInputs()). The latter is made on first use and kept until the part's content changes
 		// (its stamp); it is not in definitions() and never written. nullptr when the project has no such definition.
 		CIRCUIT_SIMULATOR_API const Definition* definitionOf(const Instance& instance) const;
 
 	private:
 		std::map<QUuid, Definition> m_definitions;
-		// definitionOf(): (part id, contacts) -> (stamp of the part it was made from, the part with those contacts).
-		mutable std::map<std::pair<QUuid, std::vector<bool>>, std::pair<quint64, std::shared_ptr<const Definition>>> m_withContacts;
+		// definitionOf(): (part id, contacts, inputs) -> (stamp of the part it was made from, the part those make). One of
+		// contacts and inputs is set: a contact list (T-221) or a gate's input count (T-234).
+		using DerivedKey = std::tuple<QUuid, std::vector<bool>, int>;
+		mutable std::map<DerivedKey, std::pair<quint64, std::shared_ptr<const Definition>>> m_derived;
 	};
 }

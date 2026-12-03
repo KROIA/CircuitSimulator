@@ -17,6 +17,7 @@
 #include "model/Keys.h"
 #include "model/Quantity.h"
 #include "render/HitTest.h"
+#include "render/LogicPreview.h"
 #include "render/Probe.h"
 #include "simulation/Behaviour.h"
 #include "simulation/Compile.h"
@@ -541,6 +542,8 @@ namespace CircuitSimulator
 			m_partFormWidth = -1;
 			updateGeometry();
 		}
+		if (event->type() == QEvent::PaletteChange)
+			scheduleRebuild();	// the signal preview in the new theme (T-235)
 	}
 
 	void PropertiesPanel::scheduleRebuild()
@@ -1203,24 +1206,25 @@ namespace CircuitSimulator
 			form->addRow(tr("Contacts"), contacts);
 			addEditor(contacts);
 		}
-		// Inputs (T-201, D-065 Q4): a gate with input variants shows its input count; a change runs edit.setInputs, which
-		// swaps the instance to the variant with that many inputs (IN1, IN2 and OUT stay where they are).
-		if (const std::vector<InputVariant> variants = inputVariants(project, m_session.context().libraries, *definition); !variants.empty())
+		// Inputs (T-234, D-073): an AND, OR, NAND or NOR gate shows its input count (2 to 8); a change runs edit.setInputs,
+		// which adds or removes inputs at the bottom of its symbol. Each change is one undo step.
+		if (own && takesInputCount(*own))
 		{
 			if (!header)
 				form->addRow(sectionLabel(tr("Parameters"), parent));
 			header = true;
 			QSpinBox* inputs = new QSpinBox(parent);
 			inputs->setObjectName(QStringLiteral("properties.inputs"));
-			inputs->setRange(variants.front().inputs, variants.back().inputs);
-			inputs->setValue(inputCount(project, *definition));
+			inputs->setRange(kMinInputs, kMaxInputs);
+			inputs->setValue(inputsOf(*own, instance));
 			inputs->setKeyboardTracking(false);
-			inputs->setToolTip(tr("Inputs of this gate"));
+			inputs->setToolTip(tr("Inputs of this gate, down the left side of its symbol. + and - add or remove one on the sheet."));
 			connect(inputs, &QSpinBox::valueChanged, this, [this, id](int count) {
-				const Definition* now = m_session.context().project.definition(m_session.context().block);
-				const Instance* current = now ? now->instance(id) : nullptr;
-				const Definition* part = current ? m_session.context().project.definitionOf(*current) : nullptr;
-				if (part && count != inputCount(m_session.context().project, *part))
+				const Project& now = m_session.context().project;
+				const Definition* block = now.definition(m_session.context().block);
+				const Instance* current = block ? block->instance(id) : nullptr;
+				const Definition* part = current ? now.definition(current->definition) : nullptr;
+				if (part && count != inputsOf(*part, *current))
 					edit(QStringLiteral("edit.setInputs"), { { "instance", QVariantList{ qulonglong(id) } }, { "inputs", count } });
 			});
 			form->addRow(tr("Inputs"), inputs);
@@ -1269,6 +1273,23 @@ namespace CircuitSimulator
 		}
 		addOrphanRows(form, *definition, instance);
 		addActionRows(form, block, { &instance }, lang);
+
+		// Signal preview (T-235): a logic block's timing diagram from its behaviour under a fixed stimulus (LogicPreview.h),
+		// in the panel's theme; of the part as defined (a gate with its own inputs).
+		if (own && hasLogicPreview(*own))
+		{
+			const Theme::Kind theme = palette().color(QPalette::Window).lightness() < 128 ? Theme::Kind::Dark : Theme::Kind::Light;
+			const QImage image = logicPreviewImage(*own, theme, devicePixelRatioF());
+			if (!image.isNull())
+			{
+				form->addRow(sectionLabel(tr("Signal preview"), parent));
+				QLabel* signalPreview = new QLabel(parent);
+				signalPreview->setObjectName(QStringLiteral("properties.signalPreview"));
+				signalPreview->setPixmap(QPixmap::fromImage(image));
+				signalPreview->setToolTip(tr("What the block does with a sample input: inputs above, outputs below, time in seconds."));
+				form->addRow(signalPreview);
+			}
+		}
 
 		// Terminals of a port or fan-out only when one is set by hand, so it can be cleared.
 		if (const std::vector<PinDecl> pins = pinsOf(project, *definition); !pins.empty() && (hasTerminals(*definition) || !instance.terminalOverrides().empty()))
@@ -2344,7 +2365,8 @@ namespace CircuitSimulator
 			form->addRow(mnemonicSafe(label), value);	// a signal or pin name (I-026)
 			ref.path = m_live->path;
 			m_live->entries.push_back({ ref, value, potential, logic });
-			// T-173: the row's context menu adds the signal to the Scope panel; dragging it carries the notation there.
+			// T-173: the row's context menu adds the signal to the Scope panel; dragging it carries the notation there. Only
+			// a signal the Scope can show (T-231, scopeable(): not an electrical potential or an analog signal).
 			const QString notation = signalToText(project, m_session.context().simulationRoot, ref);
 			ScopePanel::makeSignalSource(value, m_session, notation);
 			if (QWidget* rowLabel = form->labelForField(value))
@@ -2376,7 +2398,8 @@ namespace CircuitSimulator
 		}
 
 		// T-176: the Power group of a part that can take or deliver power (not a contact, terminal, earth, protective
-		// device or selector, which are ideal connections). Each row is a signal source for the Scope panel (`M1.p`).
+		// device or selector, which are ideal connections). Not a Scope source: makeSignalSource takes only what the Scope
+		// can show (T-231), and a measurement is analog.
 		const std::vector<PinDecl> declared = pinsOf(project, *definition);
 		const bool logicOnly = !declared.empty()
 							   && std::all_of(declared.begin(), declared.end(), [](const PinDecl& pin) { return pin.domain == Keys::kLogic; });	// T-201
@@ -2395,15 +2418,6 @@ namespace CircuitSimulator
 				value->setObjectName(QStringLiteral("properties.live.power.") + *rows[k].first);
 				form->addRow(rows[k].second, value);
 				m_live->power[k] = value;
-				SignalRef ref;
-				ref.kind = SignalRef::Kind::Measure;
-				ref.path = m_live->path;
-				ref.instance = instance.id();
-				ref.name = *rows[k].first;
-				const QString notation = signalToText(project, m_session.context().simulationRoot, ref);
-				ScopePanel::makeSignalSource(value, m_session, notation);
-				if (QWidget* rowLabel = form->labelForField(value))
-					ScopePanel::makeSignalSource(rowLabel, m_session, notation);
 			}
 		}
 	}

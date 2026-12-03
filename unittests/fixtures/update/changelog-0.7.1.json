@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "version": "0.7.1",
+  "date": "2026-12-20",
+  "entries": [
+    {
+      "topic": "bugfixes",
+      "kind": "fixed",
+      "text": {
+        "en": "The scope keeps lane aliases after Undo of a deleted wire",
+        "de": "Das Oszilloskop behält Spur-Aliasse nach dem Rückgängigmachen einer gelöschten Leitung"
+      }
+    },
+    {
+      "topic": "bugfixes",
+      "kind": "fixed",
+      "text": {
+        "en": "Gates with 8 inputs print their last lead inside the frame",
+        "de": "Gatter mit 8 Eingängen drucken ihren letzten Anschluss innerhalb des Rahmens"
+      }
+    },
+    {
+      "topic": "bugfixes",
+      "kind": "fixed",
+      "text": {
+        "en": "The update button stays hidden when GitHub answers with an error page",
+        "de": "Die Update-Schaltfläche bleibt verborgen, wenn GitHub mit einer Fehlerseite antwortet"
+      }
+    },
+    {
+      "topic": "ui",
+      "kind": "improved",
+      "text": {
+        "en": "Right-click the update button to see what's new before installing",
+        "de": "Rechtsklick auf die Update-Schaltfläche zeigt die Neuerungen vor der Installation"
+      }
+    },
+    {
+      "topic": "ui",
+      "kind": "improved",
+      "text": {
+        "en": "Signal previews load when the tooltip first shows, so the browser opens faster",
+        "de": "Signalvorschauen laden erst beim ersten Tooltip, der Bauteilbrowser öffnet schneller"
+      }
+    },
+    {
+      "topic": "module:pneumatics",
+      "kind": "new",
+      "text": {
+        "en": "Preview: the pneumatic library tab shows the planned parts (read-only)",
+        "de": "Vorschau: Der Pneumatik-Reiter der Bibliothek zeigt die geplanten Bauteile (nur lesen)"
+      }
+    }
+  ]
+}

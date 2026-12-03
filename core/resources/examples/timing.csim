@@ -1925,6 +1925,13 @@
                         "de": "Betriebsmittelkennzeichen links vom Symbol, Anschlussbezeichnungen rechts davon (wie in EPLAN-Schaltplänen).",
                         "en": "Device tag left of the symbol, terminal designations right of it (as in EPLAN-style schematics)."
                     }
+                },
+                {
+                    "revision": 4,
+                    "text": {
+                        "de": "Beim Öffner überkreuzen sich bewegter und fester Kontakt leicht an der Stelle, wo sie sich berühren (SN EN 60617).",
+                        "en": "The break contact is drawn with the moving and the fixed contact crossing slightly where they meet (SN EN 60617)."
+                    }
                 }
             ],
             "description": {
@@ -1942,7 +1949,7 @@
             "origin": {
                 "library": "472ff9a8-e64c-5b9d-94c9-69bfeb70b119",
                 "name": "Electrical basics",
-                "revision": 3
+                "revision": 4
             },
             "parameters": [
                 {
@@ -1974,7 +1981,7 @@
                     "y": 2
                 }
             ],
-            "revision": 3,
+            "revision": 4,
             "symbols": {
                 "IEC": {
                     "bounds": {
@@ -1993,7 +2000,7 @@
                             "type": "line"
                         },
                         {
-                            "points": "0,-0.6 0.45,-0.6",
+                            "points": "0,-0.6 0.6,-0.6",
                             "type": "line"
                         },
                         {
@@ -2020,7 +2027,7 @@
                             ],
                             "shapes": [
                                 {
-                                    "points": "0,0.6 0.45,-0.6",
+                                    "points": "0,0.6 0.5,-0.73",
                                     "type": "line"
                                 }
                             ],
@@ -2632,7 +2639,8 @@
     "formatVersion": 2,
     "properties": {
         "modified": "2026-11-26T00:00:00Z",
-        "title": "Timer relays"
+        "title": "Timer relays",
+        "titleBlock": "compact"
     },
     "root": "8e5db1d6-f1c7-4b04-87e6-7e568c7743be",
     "scope": {

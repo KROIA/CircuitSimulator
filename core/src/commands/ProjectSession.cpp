@@ -187,6 +187,13 @@ namespace CircuitSimulator
 			m_context.project.settings = undo ? project.settings->before : project.settings->after;
 		if (project.busTypes)
 			m_context.project.busTypes = undo ? project.busTypes->before : project.busTypes->after;
+		if (project.scopeAlias)
+		{
+			const ScopeTrace& snapshot = undo ? project.scopeAlias->before : project.scopeAlias->after;
+			for (ScopeTrace& trace : m_context.project.scope.traces)
+				if (trace.sameSignal(snapshot))
+					trace.alias = snapshot.alias;
+		}
 		m_context.block = block;
 		m_context.sheet = sheet;
 		m_context.instancePath = path;

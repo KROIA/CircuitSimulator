@@ -46,6 +46,7 @@
 #include <QMenu>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <algorithm>
 #include <QToolButton>
 #include <QTreeWidget>
 #include <cmath>
@@ -339,8 +340,9 @@ private:
 			rows.push_back(row);
 			y += 12;
 		}
-		// The C7 list: 22 gates (with variants), 8 operating and display parts, 26 IEC blocks.
-		TEST_ASSERT_M(rows.size() >= 56u, std::to_string(rows.size()) + " logic part kinds");
+		// The C7 list: 14 gates (AND, OR, NAND and NOR with 2 to 8 inputs since T-234), 8 operating and display parts, 26
+		// IEC blocks.
+		TEST_ASSERT_M(rows.size() >= 48u, std::to_string(rows.size()) + " logic part kinds");
 
 		TEST_ASSERT(M4AcceptanceTestHelpers::startSimulation(window));
 		TEST_ASSERT(advance(window, 0.05));
@@ -555,7 +557,7 @@ private:
 	// T-201: clock G1 (1 s, half duty) -> CTU K1 (reset by a logic switch), its CV on a display; 0 / 0 of an integer DIV
 	// (X); two joined indicator inputs (Z). Simulating, the operate menu adds G1.OUT, K1.CV, the DIV's OUT and the
 	// undriven input to the Scope: a bit lane that follows the clock, an int lane that counts its rising edges, an int
-	// lane with X and a bit lane with Z.
+	// lane with X and a bit lane with Z. Saved and opened again, the lanes come back (I-059).
 	TEST_FUNCTION(t201ScopeLogicLanes)
 	{
 		TEST_START;
@@ -628,6 +630,25 @@ private:
 		TEST_ASSERT_M(renderer->valueText(3, 1.0).contains(QStringLiteral("Z")), renderer->valueText(3, 1.0).toStdString());
 		TEST_ASSERT(!scope.diagram().image().isNull());
 		TEST_ASSERT(M4AcceptanceTestHelpers::stopSimulation(window));
+
+		// I-059: the four lanes on logic pins are stored as "potential" traces; saved and opened in another window, the
+		// Scope shows them again.
+		const QStringList names = scope.signalNames();
+		const std::vector<ScopeTrace>& saved = session.context().project.scope.traces;
+		TEST_COMPARE(saved.size(), std::size_t(4));
+		TEST_ASSERT(std::all_of(saved.begin(), saved.end(), [](const ScopeTrace& trace) { return trace.kind == ScopeTrace::Kind::Potential; }));
+		QTemporaryDir dir;
+		TEST_ASSERT(dir.isValid());
+		const QString path = dir.filePath(QStringLiteral("logic-lanes.csim"));
+		TEST_ASSERT(session.run(QStringLiteral("file.save"), { { "path", path } }).ok);
+		TEST_ASSERT(session.run(QStringLiteral("file.close")).ok);
+		MainWindow reopened;
+		reopened.session().setThreaded(false);
+		TEST_ASSERT(ForeignInputGuardTestHelpers::showExposed(reopened));
+		TEST_ASSERT(reopened.session().run(QStringLiteral("file.open"), { { "path", path } }).ok);
+		QApplication::processEvents();
+		TEST_COMPARE(reopened.scopePanel().signalNames(), names);
+		TEST_ASSERT(reopened.session().run(QStringLiteral("file.close")).ok);
 	}
 
 	// T-206: Tools > Automation > Scripts shows the dock; a macro typed into its editor (the code set, as pasted) and run

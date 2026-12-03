@@ -725,9 +725,9 @@ namespace CircuitSimulator
 			return PinRule{ { 1, 2, 3, 4, 5 }, 0 };
 		if (behaviour == Keys::kPort || behaviour == Keys::kFanOut)
 			return PinRule{};
-		// Logic (T-198): a gate has 1 to 4 inputs and OUT; a clock OUT and an optional EN; the others one pin.
+		// Logic (T-198): a gate has 1 to 8 inputs (T-234: kMaxInputs) and OUT; a clock OUT and an optional EN; the others one pin.
 		if (behaviour == Keys::kGate)
-			return PinRule{ { 2, 3, 4, 5 }, 0 };
+			return PinRule{ { 2, 3, 4, 5, 6, 7, 8, 9 }, 0 };
 		if (behaviour == Keys::kClock)
 			return PinRule{ { 1, 2 }, 0 };
 		if (behaviour == Keys::kConstant || behaviour == Keys::kLogicSwitch || behaviour == Keys::kIndicator || behaviour == Keys::kDisplay)

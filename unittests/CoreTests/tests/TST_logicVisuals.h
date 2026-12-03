@@ -3,8 +3,7 @@
 // background and apart from each other in the three themes; while running, a wire on a 1, 0, X and Z net is drawn in
 // logicHigh, logicLow, warn and dashed dead, 0.7 times the electrical width, in Dark, Light and Print; an integer net
 // shows a value badge at its driver; the probe names the type and value; the legend grows a Logic row; the SVG of a
-// clock lane changes at the clock's toggles; edit.setInputs swaps a gate between its input variants and refuses to drop
-// a wired input. No sleeps, no wall-clock time.
+// clock lane changes at the clock's toggles (the gate input count: TST_gateInputs, T-234). No sleeps, no wall-clock time.
 #pragma once
 
 #include "CircuitSimulator.h"
@@ -119,7 +118,6 @@ public:
 		ADD_TEST(TST_logicVisuals::probeNamesTypeAndValue);
 		ADD_TEST(TST_logicVisuals::legendLogicRow);
 		ADD_TEST(TST_logicVisuals::clockLaneSvg);
-		ADD_TEST(TST_logicVisuals::setInputs);
 	}
 
 private:
@@ -153,8 +151,8 @@ private:
 	}
 
 	// While running, the wire of each net in the middle (x 16): 1 logicHigh, 0 logicLow, X warn, all solid; Z dashed in
-	// dead (along the wire both dead and background pixels); the width 0.7 of the electrical 0.1. In edit mode the wires
-	// are ink. Three themes.
+	// dead (along the wire both dead and background pixels); a bit wire 0.7 of the electrical 0.1, the integer wire 0.09
+	// (the wire styles of T-233). In edit mode the bit wires are in the theme's bit colour (T-233). Three themes.
 	TEST_FUNCTION(wireColoursAndWidth)
 	{
 		TEST_START;
@@ -177,7 +175,7 @@ private:
 		const Definition& root = *project.definition(project.root);
 		const Id sheet = root.sheets().front().id();
 		for (const Wire& wire : root.sheets().front().wires())
-			TEST_COMPARE_F(SheetRenderer(project, root, sheet, Theme::get(Theme::Kind::Dark)).wireWidth(wire.id()), 0.07, 1e-9);
+			TEST_COMPARE_F(SheetRenderer(project, root, sheet, Theme::get(Theme::Kind::Dark)).wireWidth(wire.id()), wire.points.front().y() == 50 ? 0.09 : 0.07, 1e-9);
 
 		const QRectF area(12, 8, 18, 34);
 		for (const Theme::Kind kind : { Theme::Kind::Dark, Theme::Kind::Light, Theme::Kind::Print })
@@ -191,7 +189,7 @@ private:
 			{
 				const QColor got = running.pixelColor(pixelOf(area, QPointF(16.01, y)));
 				TEST_ASSERT_M(similar(got, colour), name + " y " + std::to_string(int(y)) + ": " + got.name().toStdString() + ", want " + colour.name().toStdString());
-				TEST_ASSERT_M(similar(editing.pixelColor(pixelOf(area, QPointF(16.01, y))), theme.ink), name + " edit y " + std::to_string(int(y)));
+				TEST_ASSERT_M(similar(editing.pixelColor(pixelOf(area, QPointF(16.01, y))), theme.bitWire), name + " edit y " + std::to_string(int(y)));
 				// Solid: every pixel along the middle of the wire is the colour.
 				// (From x 15.5, right of the device tag, to x 24, left of a lit indicator's glow.)
 				std::string gaps;
@@ -372,65 +370,6 @@ private:
 		TEST_ASSERT(!hasPointAt(points, layout.lanes[0], layout.xOf(0.15)));
 		TEST_COMPARE(renderer.valueText(0, 0.05), QStringLiteral("1"));
 		TEST_COMPARE(renderer.valueText(0, 0.15), QStringLiteral("0"));
-	}
-
-	// edit.setInputs: AND (2 inputs) K1 with IN1 and IN2 wired becomes AND (3 inputs) from the library and back (the
-	// wires stay); 5 inputs is edit.noInputVariant; with IN3 wired, back to 2 is edit.inputWired. A NOT gate has no
-	// input variants.
-	TEST_FUNCTION(setInputs)
-	{
-		TEST_START;
-		using namespace CircuitSimulator;
-		using namespace LibraryTestHelpers;
-		using namespace LogicVisualsTestHelpers;
-		using PushbuttonContactsTestHelpers::partOf;
-
-		const Project library = LogicLibraryTestHelpers::logicLibrary();
-		const Definition* and2 = library.definition(stableId("logic_and2"));
-		const Definition* inverter = library.definition(stableId("logic_not"));
-		TEST_ASSERT(and2 && inverter);
-		if (!and2 || !inverter)
-			return;
-		const std::vector<Project> libraries{ library };
-		const std::vector<InputVariant> variants = inputVariants(Project(), libraries, *and2);
-		TEST_COMPARE(int(variants.size()), 3);
-		if (variants.size() == 3)
-			TEST_ASSERT(variants[0].inputs == 2 && variants[1].inputs == 3 && variants[2].inputs == 4 && variants[1].definition->id() == stableId("logic_and3"));
-		TEST_COMPARE(inputCount(library, *and2), 2);
-		TEST_ASSERT(inputVariants(Project(), libraries, *inverter).empty());
-
-		{
-			QTemporaryDir dir;
-			ProjectSession session;
-			const Project circuit = buildCircuit(library,
-				{ { "logic_const_bit", 10, 9, "C1" }, { "logic_const_bit", 10, 11, "C2" }, { "logic_and2", 30, 10, "K1" }, { "logic_indicator", 35, 10, "H1" } },
-				{ { 13, 9, 27, 9 }, { 13, 11, 27, 11 } });
-			TEST_ASSERT(openWithLogic(session, circuit, dir));
-			const CommandResult three = session.run(QStringLiteral("edit.setInputs"), { { "instance", "K1" }, { "inputs", 3 } });
-			TEST_ASSERT_M(three.ok, NewPartsTestHelpers::firstCode(three).toStdString());
-			const Definition* part = partOf(session, "K1");
-			TEST_ASSERT(part && part->id() == stableId("logic_and3"));
-			const CommandResult five = session.run(QStringLiteral("edit.setInputs"), { { "instance", "K1" }, { "inputs", 5 } });
-			TEST_ASSERT(!five.ok && NewPartsTestHelpers::firstCode(five) == QStringLiteral("edit.noInputVariant"));
-			const CommandResult two = session.run(QStringLiteral("edit.setInputs"), { { "instance", "K1" }, { "inputs", 2 } });
-			TEST_ASSERT_M(two.ok, NewPartsTestHelpers::firstCode(two).toStdString());
-			part = partOf(session, "K1");
-			TEST_ASSERT(part && part->id() == stableId("logic_and2"));
-			TEST_ASSERT(session.run(QStringLiteral("sim.start")).ok);
-			TEST_ASSERT(session.run(QStringLiteral("sim.stop")).ok);
-		}
-		{
-			QTemporaryDir dir;
-			ProjectSession session;
-			const Project circuit = buildCircuit(library,
-				{ { "logic_const_bit", 10, 9, "C1" }, { "logic_const_bit", 10, 11, "C2" }, { "logic_const_bit", 10, 13, "C3" }, { "logic_and3", 30, 10, "K1" } },
-				{ { 13, 9, 27, 9 }, { 13, 11, 27, 11 }, { 13, 13, 27, 13 } });
-			TEST_ASSERT(openWithLogic(session, circuit, dir));
-			const CommandResult two = session.run(QStringLiteral("edit.setInputs"), { { "instance", "K1" }, { "inputs", 2 } });
-			TEST_ASSERT(!two.ok && NewPartsTestHelpers::firstCode(two) == QStringLiteral("edit.inputWired"));
-			const Definition* part = partOf(session, "K1");
-			TEST_ASSERT(part && part->id() == stableId("logic_and3"));
-		}
 	}
 };
 

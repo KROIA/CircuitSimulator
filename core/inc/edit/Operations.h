@@ -7,6 +7,8 @@
 //   edit.unknownDefinition (uuid): the block, the placed definition or an instance's definition (a placeholder) is missing;
 //   edit.unknownElement (id): a sheet, instance, wire, device or pin id that the block (or the instance's definition)
 //   does not have. A part has no sheets, so placing into one is refused this way.
+// Commit checks the rules that span the whole block (Transaction::commit): the frame (edit.outsideFrame) and one signal
+// type per logic net (edit.logicTypeMismatch, T-233: Transaction::logicTypeMismatch, the one check for every edit).
 #pragma once
 
 #include "edit/Transaction.h"
@@ -176,11 +178,13 @@ namespace CircuitSimulator
 	//   edit.contactWired (tag or part name, terminal): a pole that would go is connected.
 	CIRCUIT_SIMULATOR_API bool setContactTypes(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances,
 											   const std::vector<bool>& contacts);
-	// edit.addContact: each instance gets one more contact at the right end, of the type of its last one. Refused as
-	// setContactTypes(); at kMaxContacts with edit.contactCount.
+	// edit.addContact (the + key): each instance gets one more contact at the right end, of the type of its last one;
+	// a gate that takes an input count (T-234) gets one more input instead, as setInputCount() (at kMaxInputs
+	// edit.inputCount). Refused as setContactTypes(); at kMaxContacts with edit.contactCount.
 	CIRCUIT_SIMULATOR_API bool addContact(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances);
-	// edit.removeContact: each instance loses its last contact. Refused as setContactTypes(); with one contact left with
-	// edit.lastContact (tag or part name).
+	// edit.removeContact (the - key): each instance loses its last contact; a gate that takes an input count (T-234)
+	// loses its last input instead, as setInputCount() (at kMinInputs edit.inputCount, a wired one edit.inputWired).
+	// Refused as setContactTypes(); with one contact left with edit.lastContact (tag or part name).
 	CIRCUIT_SIMULATOR_API bool removeContact(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances);
 
 	// Setting-range variants (I-040; 02 section 7d): a family as for contacts (a base part and the parts whose variantOf
@@ -207,29 +211,19 @@ namespace CircuitSimulator
 	CIRCUIT_SIMULATOR_API bool setSettingRange(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, double maximum,
 											   const std::vector<Project>& libraries);
 
-	// Input variants (T-201; D-065 Q4, 08 section 3.8): a gate family is a base Gate part and the Gate parts whose
-	// variantOf names it (AND with 2, 3 and 4 inputs); each member has its own number of inputs (inputCount()). The
-	// members put IN1, IN2 and OUT in the same place. One member per count: the project's definition first, then each
-	// library in order.
-	struct InputVariant
-	{
-		int inputs = 0;
-		const Definition* definition = nullptr;
-		const Project* source = nullptr;		// the project or the library it is listed from
-	};
-	// The inputs of a gate: its logic pins but the one output (pinsOf).
-	CIRCUIT_SIMULATOR_API int inputCount(const Project& project, const Definition& part);
-	// The gate family of `part`, by count ascending; empty when `part` is no Gate part or is alone in its family.
-	CIRCUIT_SIMULATOR_API std::vector<InputVariant> inputVariants(const Project& project, const std::vector<Project>& libraries,
-																  const Definition& part);
-	// edit.setInputs: each instance places the member of its gate family with `count` inputs instead of its own, as
-	// setContactCount() does for contacts (id, place, device, values, texts kept; the shared pins keep their wires).
-	// Refused:
+	// Gate inputs (T-234, D-073, Review 4 item 11; replaces T-201's input variants): an AND, OR, NAND or NOR gate
+	// (takesInputCount()) sets its own number of inputs in its one symbol (Instance::inputs, Project::definitionOf());
+	// its definition stays. A project's embedded 3- or 4-input variant takes a count as well.
+	// edit.setInputs: each instance gets `count` inputs, kMinInputs to kMaxInputs. Inputs are added and removed at the
+	// bottom; the ones that stay keep their pins, wires and terminal overrides; a wire that a new pin lands inside is
+	// split there; a count equal to the gate's own is stored as 0 (old files keep their bytes). An instance that already
+	// has `count` is left alone. Refused:
 	//   edit.noElements: an empty list;
-	//   edit.noInputVariant (English part name, count): the family has no member with that count;
-	//   edit.inputWired (device tag or part name, pin): an input that would go is connected.
-	CIRCUIT_SIMULATOR_API bool setInputCount(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int count,
-											 const std::vector<Project>& libraries);
+	//   edit.noInputCount (tag or English part name): the part takes no input count;
+	//   edit.inputCount (tag or part name, kMinInputs, kMaxInputs): fewer or more inputs than that;
+	//   edit.inputWired (tag or part name, terminal): an input that would go is connected (a wire, a label or another
+	//     pin on it).
+	CIRCUIT_SIMULATOR_API bool setInputCount(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int count);
 
 	// Whether `value` fits the type of `parameter` as setParameter checks it: a formula only on a number or integer
 	// parameter; a literal of the default's literal type (a number for a formula default); an integer a whole number.

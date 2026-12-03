@@ -133,7 +133,7 @@ private:
 		TEST_ASSERT(UnitTest::Gui::keyClick(&palette.textField(), Qt::Key_Return));
 		TEST_ASSERT(UnitTest::Gui::waitFor([&palette]() { return !palette.isVisible(); }));
 		TEST_COMPARE(rotationOf(window, k1), (before + 90) % 360);
-		TEST_ASSERT(window.sheetView().hasFocus());
+		TEST_ASSERT(ForeignInputGuardTestHelpers::waitForFocus(&window.sheetView()));
 		// It is the most recently used command now: first in the empty list.
 		TEST_COMPARE(window.actionHub().recentCommands().value(0), QStringLiteral("edit.rotate"));
 		TEST_ASSERT(openPalette(window));
@@ -273,7 +273,7 @@ private:
 		TEST_ASSERT(palette.results().topLevelItemCount() > 0);
 		TEST_ASSERT(UnitTest::Gui::keyClick(&palette.textField(), Qt::Key_Escape));
 		TEST_ASSERT(UnitTest::Gui::waitFor([&palette]() { return !palette.isVisible(); }));
-		TEST_ASSERT(window.sheetView().hasFocus());
+		TEST_ASSERT(ForeignInputGuardTestHelpers::waitForFocus(&window.sheetView()));
 		// Esc with the focus in the list closes it too; the focus moving elsewhere in the window as well.
 		TEST_ASSERT(openPalette(window));
 		palette.results().setFocus();

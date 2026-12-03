@@ -1,6 +1,21 @@
 <RCC>
     <qresource prefix="/">
         <file>icons/accept.png</file>
+        <file>icons/changelog/all.svg</file>
+        <file>icons/changelog/bugfixes.svg</file>
+        <file>icons/changelog/changed.svg</file>
+        <file>icons/changelog/electrical.svg</file>
+        <file>icons/changelog/features.svg</file>
+        <file>icons/changelog/files.svg</file>
+        <file>icons/changelog/fixed.svg</file>
+        <file>icons/changelog/improved.svg</file>
+        <file>icons/changelog/link.svg</file>
+        <file>icons/changelog/logic.svg</file>
+        <file>icons/changelog/new.svg</file>
+        <file>icons/changelog/pneumatics.svg</file>
+        <file>icons/changelog/search.svg</file>
+        <file>icons/changelog/topic.svg</file>
+        <file>icons/changelog/ui.svg</file>
         <file>icons/app/AppIcon_16.png</file>
         <file>icons/app/AppIcon_24.png</file>
         <file>icons/app/AppIcon_32.png</file>

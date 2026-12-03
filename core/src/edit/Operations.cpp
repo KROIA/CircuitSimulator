@@ -1536,83 +1536,181 @@ namespace CircuitSimulator
 		return changeContacts(transaction, block, instances, [&contacts](const QString&, const std::vector<bool>&) { return std::optional<std::vector<bool>>(contacts); });
 	}
 
+	namespace
+	{
+		// Gives each gate the input count `change` makes of its current one (nullopt: refused by `change`), as
+		// setInputCount() describes. Every instance is checked first, so a refusal changes nothing.
+		bool changeInputs(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances,
+						  const std::function<std::optional<int>(const QString& name, int current)>& change)
+		{
+			if (instances.empty())
+			{
+				transaction.refuse(QStringLiteral("edit.noElements"));
+				return false;
+			}
+			const Project& project = transaction.project();
+			const Definition* shown = project.definition(block);
+			if (!shown)
+			{
+				refuseUnknownDefinition(transaction, block);
+				return false;
+			}
+			std::vector<std::pair<Id, int>> changes;
+			const std::vector<Net> nets = shown->nets(project);
+			for (const Id id : instances)
+			{
+				const Instance* instance = shown->instance(id);
+				if (!instance)
+				{
+					refuseUnknownElement(transaction, id);
+					return false;
+				}
+				const Definition* part = project.definition(instance->definition);
+				if (!part)
+				{
+					refuseUnknownDefinition(transaction, instance->definition);
+					return false;
+				}
+				const Device* device = shown->device(instance->device());
+				const QString name = device ? device->tag : localized(part->name, QStringLiteral("en"));
+				if (!takesInputCount(*part))
+				{
+					transaction.refuse(QStringLiteral("edit.noInputCount"), { name });
+					return false;
+				}
+				const int current = inputsOf(*part, *instance);
+				const std::optional<int> next = change(name, current);
+				if (!next)
+					return false;
+				if (*next < kMinInputs || *next > kMaxInputs)
+				{
+					transaction.refuse(QStringLiteral("edit.inputCount"), { name, QString::number(kMinInputs), QString::number(kMaxInputs) });
+					return false;
+				}
+				if (*next == current)
+					continue;
+				// An input that goes must not be connected: a wire, a label or another pin on it (D-058, D-073).
+				const Definition* now = project.definitionOf(*instance);
+				const Definition after = withInputs(*part, *next);
+				for (const PinDecl& pin : now ? pinsOf(project, *now) : std::vector<PinDecl>())
+				{
+					if (after.pin(pin.id()))
+						continue;
+					const PinRef ref{ id, pin.id() };
+					const auto net = std::find_if(nets.begin(), nets.end(), [&ref](const Net& n) { return std::find(n.pins.begin(), n.pins.end(), ref) != n.pins.end(); });
+					if (net != nets.end() && (net->pins.size() > 1 || !net->wires.empty() || !net->labels.empty()))
+					{
+						const QString terminal = shown->terminal(project, ref);
+						transaction.refuse(QStringLiteral("edit.inputWired"), { name, terminal.isEmpty() ? pin.name : terminal });
+						return false;
+					}
+				}
+				changes.emplace_back(id, *next);
+			}
+			if (changes.empty())
+				return true;
+			Definition* target = edited(transaction, block);
+			if (!target)
+				return false;
+			for (const auto& [id, count] : changes)
+			{
+				Instance* instance = target->instance(id);
+				const Definition* part = project.definition(instance->definition);
+				const std::vector<QPoint> before = pinPoints(project, *instance);
+				// A count equal to the gate's own is not kept, so the file stays as it was.
+				instance->inputs = part && count == ownInputs(*part) ? 0 : count;
+				const Definition* now = project.definitionOf(*instance);
+				std::map<Id, QString> overrides = instance->terminalOverrides();
+				for (auto it = overrides.begin(); it != overrides.end();)
+					it = now && now->pin(it->first) ? std::next(it) : overrides.erase(it);
+				instance->restoreTerminalOverrides(overrides);
+				std::vector<QPoint> added;
+				for (const QPoint& point : pinPoints(project, *instance))
+					if (std::find(before.begin(), before.end(), point) == before.end())
+						added.push_back(point);
+				const Sheet* sheet = target->sheetOf(id);
+				if (sheet && !added.empty())
+				{
+					const Id sheetId = sheet->id();
+					splitAtPins(*target, sheetId, added, {});
+					normalizeWires(project, *target, sheetId);
+				}
+			}
+			return true;
+		}
+
+		// The instances of `instances` in `block` that are gates taking an input count (takesInputCount()).
+		std::vector<Id> gatesAmong(const Project& project, const QUuid& block, const std::vector<Id>& instances)
+		{
+			std::vector<Id> gates;
+			const Definition* shown = project.definition(block);
+			for (const Id id : instances)
+			{
+				const Instance* instance = shown ? shown->instance(id) : nullptr;
+				const Definition* part = instance ? project.definition(instance->definition) : nullptr;
+				if (part && takesInputCount(*part))
+					gates.push_back(id);
+			}
+			return gates;
+		}
+
+		// addContact() and removeContact(): the gates among `instances` change their input count by `step`, the others
+		// their contact list by `contacts`.
+		bool stepContactsOrInputs(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int step,
+								  const std::function<bool(const std::vector<Id>&)>& contacts)
+		{
+			const std::vector<Id> gates = gatesAmong(transaction.project(), block, instances);
+			std::vector<Id> others;
+			for (const Id id : instances)
+				if (std::find(gates.begin(), gates.end(), id) == gates.end())
+					others.push_back(id);
+			if (!gates.empty()
+				&& !changeInputs(transaction, block, gates, [&transaction, step](const QString& name, int current) -> std::optional<int> {
+					   if (current + step < kMinInputs || current + step > kMaxInputs)
+					   {
+						   transaction.refuse(QStringLiteral("edit.inputCount"), { name, QString::number(kMinInputs), QString::number(kMaxInputs) });
+						   return std::nullopt;
+					   }
+					   return current + step;
+				   }))
+				return false;
+			return (!gates.empty() && others.empty()) || contacts(others);
+		}
+	}
+
+	bool setInputCount(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int count)
+	{
+		return changeInputs(transaction, block, instances, [count](const QString&, int) { return std::optional<int>(count); });
+	}
+
 	bool addContact(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances)
 	{
-		return changeContacts(transaction, block, instances, [&transaction](const QString& name, const std::vector<bool>& current) -> std::optional<std::vector<bool>> {
-			if (int(current.size()) >= kMaxContacts)
-			{
-				transaction.refuse(QStringLiteral("edit.contactCount"), { name, QString::number(kMaxContacts) });
-				return std::nullopt;
-			}
-			std::vector<bool> next = current;
-			next.push_back(current.empty() || current.back());	// a copy of the last contact's type
-			return next;
+		return stepContactsOrInputs(transaction, block, instances, 1, [&transaction, &block](const std::vector<Id>& ids) {
+			return changeContacts(transaction, block, ids, [&transaction](const QString& name, const std::vector<bool>& current) -> std::optional<std::vector<bool>> {
+				if (int(current.size()) >= kMaxContacts)
+				{
+					transaction.refuse(QStringLiteral("edit.contactCount"), { name, QString::number(kMaxContacts) });
+					return std::nullopt;
+				}
+				std::vector<bool> next = current;
+				next.push_back(current.empty() || current.back());	// a copy of the last contact's type
+				return next;
+			});
 		});
 	}
 
 	bool removeContact(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances)
 	{
-		return changeContacts(transaction, block, instances, [&transaction](const QString& name, const std::vector<bool>& current) -> std::optional<std::vector<bool>> {
-			if (current.size() <= 1)
-			{
-				transaction.refuse(QStringLiteral("edit.lastContact"), { name });
-				return std::nullopt;
-			}
-			return std::vector<bool>(current.begin(), current.end() - 1);
-		});
-	}
-
-	int inputCount(const Project& project, const Definition& part)
-	{
-		int count = 0;
-		for (const PinDecl& pin : pinsOf(project, part))
-			if (pin.domain == Keys::kLogic)
-				++count;
-		return std::max(0, count - 1);	// a gate has one output
-	}
-
-	std::vector<InputVariant> inputVariants(const Project& project, const std::vector<Project>& libraries, const Definition& part)
-	{
-		if (part.kind() != Definition::Kind::Part || part.behaviour != Keys::kGate)
-			return {};
-		const QUuid family = part.variantOf.isNull() ? part.id() : part.variantOf;
-		std::map<int, InputVariant> byCount;
-		const auto collect = [&byCount, &family](const Project& source) {
-			for (const auto& entry : source.definitions())
-			{
-				const Definition& member = entry.second;
-				if (member.kind() == Definition::Kind::Part && member.behaviour == Keys::kGate && (member.id() == family || member.variantOf == family))
+		return stepContactsOrInputs(transaction, block, instances, -1, [&transaction, &block](const std::vector<Id>& ids) {
+			return changeContacts(transaction, block, ids, [&transaction](const QString& name, const std::vector<bool>& current) -> std::optional<std::vector<bool>> {
+				if (current.size() <= 1)
 				{
-					const int count = inputCount(source, member);
-					byCount.emplace(count, InputVariant{ count, &member, &source });
+					transaction.refuse(QStringLiteral("edit.lastContact"), { name });
+					return std::nullopt;
 				}
-			}
-		};
-		collect(project);
-		for (const Project& library : libraries)
-			collect(library);
-		std::vector<InputVariant> result;
-		if (byCount.size() < 2)
-			return result;
-		for (const auto& entry : byCount)
-			result.push_back(entry.second);
-		return result;
-	}
-
-	bool setInputCount(Transaction& transaction, const QUuid& block, const std::vector<Id>& instances, int count, const std::vector<Project>& libraries)
-	{
-		const Project& project = transaction.project();
-		const auto choose = [&](const Definition& part) -> std::optional<FamilyMember> {
-			const std::vector<InputVariant> family = inputVariants(project, libraries, part);
-			const auto found = std::find_if(family.begin(), family.end(), [count](const InputVariant& member) { return member.inputs == count; });
-			if (found == family.end())
-			{
-				transaction.refuse(QStringLiteral("edit.noInputVariant"), { localized(part.name, QStringLiteral("en")), QString::number(count) });
-				return std::nullopt;
-			}
-			return FamilyMember{ found->definition, found->source };
-		};
-		return swapToFamilyMember(transaction, block, instances, choose, QStringLiteral("edit.inputWired"));
+				return std::vector<bool>(current.begin(), current.end() - 1);
+			});
+		});
 	}
 
 	std::vector<SettingRangeVariant> settingRangeVariants(const Project& project, const std::vector<Project>& libraries, const Definition& part)

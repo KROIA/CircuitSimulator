@@ -135,12 +135,16 @@ namespace CircuitSimulator
 		int device(const InstancePath& block, Id device) const;
 		int signal(const SignalRef& ref) const;
 		int logicNet(int node) const;	// the logic net of a node; -1 for another domain or no such node
+		// The node of the wire or label (a known kind) `element` of the block instance `block` (T-232, a net lane): the node
+		// at the wire's first point or at the label's point.
+		int elementNode(const InstancePath& block, Id element) const;
 
 		std::map<InstancePath, int> componentIndex;
 		std::map<std::tuple<InstancePath, Id, int, int>, int> segmentIndex;	// (block, wire, segment, member)
 		std::map<std::tuple<InstancePath, Id, int, int, int>, int> pointIndex;	// (block, sheet, x, y, member), aliases included
 		std::map<std::pair<InstancePath, Id>, int> deviceIndex;
 		std::map<SignalRef, int> signalIndex;
+		std::map<std::pair<InstancePath, Id>, int> elementIndex;	// (block, wire or label id) -> node (elementNode)
 	};
 
 	struct CompileResult
@@ -292,4 +296,8 @@ namespace CircuitSimulator
 	// The names of the logic pins a behaviour drives (T-196, its outputs); every other logic pin of the part is an input.
 	// Empty for a behaviour without logic outputs or an unknown one. Defined with the behaviours (Behaviours.cpp).
 	CIRCUIT_SIMULATOR_API QStringList behaviourLogicOutputs(const QString& behaviour);
+	// True when the behaviour's signal `name` (case-insensitive) is an analog quantity (T-231): a real number such as a
+	// current, a heat level, a speed or an instrument's reading. Its other signals are booleans or enumerations
+	// (choices, a selector's position, a display's logic value). False for an unknown behaviour or signal.
+	CIRCUIT_SIMULATOR_API bool behaviourSignalAnalog(const QString& behaviour, const QString& name);
 }

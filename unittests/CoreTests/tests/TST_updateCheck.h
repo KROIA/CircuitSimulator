@@ -1,6 +1,7 @@
 // @file TST_updateCheck.h
 // @brief The update check (T-223): version compare, the release JSON and its assets (fixture update/release-latest.json,
-// a trimmed `releases/latest` answer of GitHub), the once-a-day limit against an injected clock, the switched-off check,
+// a trimmed `releases/latest` answer of GitHub), the check at every start (T-237: no daily limit; the last check's time
+// from an injected clock is kept as information), the switched-off check,
 // newer / same / older / pre-release releases, the checksum file, the verified download (ok, mismatch, missing), the
 // portable build (release page, no download) and no network (one failed result, nothing else). All through a fake
 // fetcher: no test opens a network connection.
@@ -144,7 +145,7 @@ public:
 		ADD_TEST(TST_updateCheck::versionCompare);
 		ADD_TEST(TST_updateCheck::repositoryAndUrls);
 		ADD_TEST(TST_updateCheck::parsesReleaseAndAssets);
-		ADD_TEST(TST_updateCheck::onceADay);
+		ADD_TEST(TST_updateCheck::everyStartChecks);
 		ADD_TEST(TST_updateCheck::switchedOffDoesNotFetch);
 		ADD_TEST(TST_updateCheck::newerReportedSameOrOlderNot);
 		ADD_TEST(TST_updateCheck::prereleaseIgnored);
@@ -218,33 +219,34 @@ private:
 		TEST_ASSERT(!UpdateCheck::parseRelease("[]"));
 	}
 
-	TEST_FUNCTION(onceADay)
+	// T-237: no daily limit any more; every start checks, also right after the last check. The time of the last
+	// answered check is still recorded (information only).
+	TEST_FUNCTION(everyStartChecks)
 	{
 		TEST_START;
 		using namespace CircuitSimulator;
 		using namespace UpdateCheckTestHelpers;
 		Setup setup;
-		TEST_ASSERT(setup.checker.checkIfDue() == UpdateChecker::Result::Available);	// never checked: due
+		TEST_ASSERT(setup.checker.checkAtStart() == UpdateChecker::Result::Available);
 		TEST_COMPARE(setup.fake->jsonRequests.size(), qsizetype(1));
 		TEST_ASSERT(setup.checker.lastCheck() == setup.now);
 		TEST_COMPARE(setup.lastCheckChanges, 1);
 
-		setup.now = setup.now.addSecs(23 * 3600);
-		TEST_ASSERT(setup.checker.checkIfDue() == UpdateChecker::Result::NotDue);
-		TEST_COMPARE(setup.fake->jsonRequests.size(), qsizetype(1));
-		// Check now ignores the limit.
-		TEST_ASSERT(setup.checker.checkNow() == UpdateChecker::Result::Available);
+		// A minute later (formerly "not due" for a day): checks again.
+		setup.now = setup.now.addSecs(60);
+		TEST_ASSERT(setup.checker.checkAtStart() == UpdateChecker::Result::Available);
 		TEST_COMPARE(setup.fake->jsonRequests.size(), qsizetype(2));
+		TEST_ASSERT(setup.checker.lastCheck() == setup.now);
+		TEST_COMPARE(setup.lastCheckChanges, 2);
 
-		setup.now = setup.now.addSecs(24 * 3600);
-		TEST_ASSERT(setup.checker.checkIfDue() == UpdateChecker::Result::Available);
-		TEST_COMPARE(setup.fake->jsonRequests.size(), qsizetype(3));
-
-		// A last check in the future (the clock was set back) does not block it for ever.
+		// A last check in the future (the clock was set back) blocks nothing either.
 		setup.checker.setLastCheck(setup.now.addDays(30));
-		TEST_ASSERT(setup.checker.checkIfDue() == UpdateChecker::Result::Available);
-		TEST_ASSERT(UpdateCheck::isDue(QDateTime(), setup.now));
-		TEST_ASSERT(!UpdateCheck::isDue(setup.now.addSecs(-60), setup.now));
+		TEST_ASSERT(setup.checker.checkAtStart() == UpdateChecker::Result::Available);
+		TEST_COMPARE(setup.fake->jsonRequests.size(), qsizetype(3));
+		// Check now as before.
+		TEST_ASSERT(setup.checker.checkNow() == UpdateChecker::Result::Available);
+		TEST_COMPARE(setup.fake->jsonRequests.size(), qsizetype(4));
+		TEST_ASSERT(setup.results.size() == 4);
 	}
 
 	TEST_FUNCTION(switchedOffDoesNotFetch)
@@ -254,7 +256,7 @@ private:
 		using namespace UpdateCheckTestHelpers;
 		Setup setup;
 		setup.checker.setEnabled(false);
-		TEST_ASSERT(setup.checker.checkIfDue() == UpdateChecker::Result::Disabled);
+		TEST_ASSERT(setup.checker.checkAtStart() == UpdateChecker::Result::Disabled);
 		TEST_ASSERT(setup.fake->jsonRequests.isEmpty());
 		TEST_ASSERT(setup.results.empty());
 		TEST_ASSERT(!setup.checker.lastCheck().isValid());
@@ -436,7 +438,7 @@ private:
 		using namespace UpdateCheckTestHelpers;
 		Setup setup;
 		setup.fake->offline = true;
-		TEST_ASSERT(setup.checker.checkIfDue() == UpdateChecker::Result::Failed);
+		TEST_ASSERT(setup.checker.checkAtStart() == UpdateChecker::Result::Failed);
 		TEST_ASSERT(setup.results == std::vector<UpdateChecker::Result>{ UpdateChecker::Result::Failed });
 		TEST_ASSERT(setup.available.isEmpty());
 		TEST_ASSERT(!setup.checker.available().has_value());
@@ -448,7 +450,7 @@ private:
 		TEST_ASSERT(setup.failed.isEmpty() && setup.opened.isEmpty());
 		// Back online: works.
 		setup.fake->offline = false;
-		TEST_ASSERT(setup.checker.checkIfDue() == UpdateChecker::Result::Available);
+		TEST_ASSERT(setup.checker.checkAtStart() == UpdateChecker::Result::Available);
 	}
 };
 

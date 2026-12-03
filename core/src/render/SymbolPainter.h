@@ -52,6 +52,7 @@ namespace CircuitSimulator
 			double alpha = 1.0;
 			bool dashed = false;	// a logic net at Z (T-201): dashed
 			bool logic = false;		// a logic net while simulating (T-201): a lead is kLogicWireScale as wide
+			QList<qreal> dashes;	// a typed logic wire's pattern (T-233, wireDashes()) in pen widths; empty = solid
 		};
 
 		QPen linePen(const QColor& colour, double width = kLineWidth);
@@ -68,6 +69,11 @@ namespace CircuitSimulator
 			{
 				pen.setCapStyle(Qt::FlatCap);
 				pen.setDashPattern({ 3, 2 });	// in pen widths
+			}
+			else if (!stroke.dashes.isEmpty())
+			{
+				pen.setCapStyle(Qt::FlatCap);
+				pen.setDashPattern(stroke.dashes);
 			}
 			painter.setPen(pen);
 			draw();

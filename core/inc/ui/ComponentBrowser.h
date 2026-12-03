@@ -42,7 +42,9 @@ namespace CircuitSimulator
 	// Categories and tiles follow the Insert-tab order (PlaceTool::sortedParts), blocks by name last.
 	// A tile: the thumbnail (PlaceTool::partIcon in the current theme, drawn again by setTheme) above the short name
 	// (two lines, elided); its tooltip has the full name, the part shortcut (the part action's, else
-	// PlaceTool::defaultPartShortcuts), the description and the hint. The grid has 3 columns, 4 once the viewport is
+	// PlaceTool::defaultPartShortcuts), the description and the hint; a logic block with a signal preview (T-235,
+	// LogicPreview.h) has a rich-text tooltip with the preview image (in the browser's theme, as a PNG data URL) and its
+	// caption before the hint. The grid has 3 columns, 4 once the viewport is
 	// wide enough for 4 tiles of readableTileWidth(); the tiles share the width. The browser's size hint (the dock's
 	// default width, T-140) shows 3 tiles of readableTileWidth() beside each other with the vertical scroll bar.
 	// A click on a tile runs tool.place {definition} while tool.place is enabled; a drag carries dragData(); a double

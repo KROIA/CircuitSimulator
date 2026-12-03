@@ -218,7 +218,7 @@ private:
 		TEST_ASSERT(enter(waitFind<QLineEdit>(QStringLiteral("properties.sheet.field.new")), QStringLiteral("approval")));
 		TEST_ASSERT(currentSheet(window)->fields.count(QStringLiteral("approval")) == 1);
 		QLineEdit* approval = waitFind<QLineEdit>(QStringLiteral("properties.sheet.field.approval"));
-		TEST_ASSERT(approval && approval->hasFocus());
+		TEST_ASSERT(approval && ForeignInputGuardTestHelpers::waitForFocus(approval));
 		TEST_ASSERT(enter(approval, QStringLiteral("2026-11-14 KR")));
 		TEST_COMPARE(currentSheet(window)->fields.at(QStringLiteral("approval")), QStringLiteral("2026-11-14 KR"));
 		TEST_COMPARE(window.session().undoStack().count(), steps + 5);

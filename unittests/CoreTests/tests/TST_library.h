@@ -70,6 +70,7 @@ namespace LibraryTestHelpers
 		int y;
 		QString tag;
 		std::map<QString, ParameterValue> parameters = {};
+		int inputs = 0;	// Instance::inputs of a gate (T-234); 0: its own
 	};
 
 	// One straight wire from (x1, y1) to (x2, y2).
@@ -112,6 +113,7 @@ namespace LibraryTestHelpers
 			instance.definition = stableId(part.type);
 			instance.position = QPoint(part.x, part.y);
 			instance.parameters = part.parameters;
+			instance.inputs = part.inputs;
 			const Id id = root.addInstance(sheet, instance);
 			if (part.tag.isEmpty())
 				continue;
@@ -570,7 +572,7 @@ private:
 	}
 
 	// Each example loads with every definition present and is exactly what latch() and starDelta() build from the library
-	// (at the revisions the examples embed).
+	// (at the revisions the examples embed); the examples have the compact title block since T-236.
 	TEST_FUNCTION(examplesLoad)
 	{
 		TEST_START;
@@ -582,8 +584,10 @@ private:
 		const std::vector<std::pair<QString, Project>> examples = { { kLatchPath, latch(asInExamples(library, kLatchPath)) },
 																	{ kStarDeltaPath, starDelta(asInExamples(library, kStarDeltaPath)) },
 																	{ kNestedPath, nested(asInExamples(library, kNestedPath)) } };
-		for (const auto& [path, built] : examples)
+		for (auto [path, built] : examples)
 		{
+			if (path.startsWith(QStringLiteral(":/examples/")))	// not the star-delta fixture
+				built.properties.titleBlock = TitleBlockStyle::Compact;
 			Project example;
 			Diagnostic error;
 			TEST_ASSERT_M(loadProject(path, example, error), describe(error));

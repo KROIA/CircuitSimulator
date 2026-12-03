@@ -7,6 +7,7 @@
         <file>icons/commands/dialog.blockParameters.svg</file>
         <file>icons/commands/dialog.export.svg</file>
         <file>icons/commands/dialog.exportReports.svg</file>
+        <file>icons/commands/dialog.newPart.svg</file>
         <file>icons/commands/dialog.projectSettings.svg</file>
         <file>icons/commands/dialog.renumber.svg</file>
         <file>icons/commands/dialog.runUntil.svg</file>

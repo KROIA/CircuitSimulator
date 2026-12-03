@@ -69,11 +69,19 @@
 // A trace without the ids its kind needs, or a negative window, is file.invalid; an unknown kind file.unsupported.
 // The kind `measure` (I-043: a measured quantity, instance and name like a signal) came after T-174 without a version
 // step: no released version reads `scope` (0.4.0 keeps it as an unknown top-level key).
+// A trace's `alias` (T-229, D-071: additive, no version step; only when not empty) is the lane's name in the Scope panel
+// and its exports; a reader before it keeps it as an unknown key of the trace.
+// The kind `net` (T-232, D-071: additive, no version step) is the net of a wire or label: `instance` holds its id, no
+// pin, no name. A reader before it refuses the kind (file.unsupported).
 // Contact lists (T-221, additive in version 2): an instance's `contacts` ["no", "nc", ...] (1 to kMaxContacts entries)
 // lists the contacts of a pushbutton, switch or position switch in its one symbol; written only when the instance has a
 // list of its own (the edit commands drop a list equal to the part's own contacts), so files without it keep their
 // bytes. Another count is file.invalid, another text file.unsupported. A part that takes no list keeps it unused.
 // Older readers keep it as an unknown key and show the part's own contacts.
+// Gate inputs (T-234, D-073, additive in version 2): an instance's `inputs` (a whole number, kMinInputs to kMaxInputs)
+// is the input count of an AND, OR, NAND or NOR gate; written only when not 0 (the edit commands store a count equal to
+// the gate's own as 0), so files without it keep their bytes. Another value is file.invalid. A part that takes no input
+// count keeps it unused. Older readers keep it as an unknown key and show the part's own inputs.
 #include "file/ProjectFile.h"
 #include "model/Keys.h"
 #include "model/Wires.h"
@@ -192,7 +200,8 @@ namespace CircuitSimulator
 			{ "command", ScopeTrace::Kind::Command },
 			{ "potential", ScopeTrace::Kind::Potential },
 			{ "current", ScopeTrace::Kind::Current },
-			{ "measure", ScopeTrace::Kind::Measure } };
+			{ "measure", ScopeTrace::Kind::Measure },
+			{ "net", ScopeTrace::Kind::Net } };
 
 		const QString kSchematic = QStringLiteral("schematic");
 
@@ -551,7 +560,8 @@ namespace CircuitSimulator
 		}
 
 		// The saved Scope (T-174): `traces` (lanes by ids: kind signal (default) and measure need instance and name,
-		// command device and name, potential and current instance and pin; `path` the block instances) and `window` (s,
+		// command device and name, potential and current instance and pin, net (T-232) instance (a wire or label id) only;
+		// `path` the block instances) and `window` (s,
 		// >= 0, 0 = all).
 		// The ids are not looked up: a lane whose part is gone is kept and skipped by the Scope panel.
 		ProjectScope readScope(const Node& node)
@@ -579,11 +589,12 @@ namespace CircuitSimulator
 					if (item["pin"].present())
 						trace.pin = item["pin"].id();
 					trace.name = readOptionalString(item["name"]);
+					trace.alias = readOptionalString(item["alias"]);
 					const bool command = trace.kind == ScopeTrace::Kind::Command;
 					const bool pin = trace.kind == ScopeTrace::Kind::Potential || trace.kind == ScopeTrace::Kind::Current;
 					if (command ? trace.device == 0 : trace.instance == 0)
 						refuse("file.invalid", item[command ? "device" : "instance"].path);
-					if (pin ? trace.pin == 0 : trace.name.isEmpty())
+					if (trace.kind != ScopeTrace::Kind::Net && (pin ? trace.pin == 0 : trace.name.isEmpty()))
 						refuse("file.invalid", item[pin ? "pin" : "name"].path);
 					trace.extra = extrasOf(item);
 					scope.traces.push_back(trace);
@@ -984,6 +995,9 @@ namespace CircuitSimulator
 					instance.contacts.push_back(*type);
 				}
 			}
+			// T-234: the input count of a gate (optional).
+			if (const Node inputs = node["inputs"]; inputs.present())
+				instance.inputs = int(inputs.integer(kMinInputs, kMaxInputs));
 			return instance;	// the caller reads id and device, then the extras
 		}
 
@@ -1738,6 +1752,8 @@ namespace CircuitSimulator
 					contacts.append(contactTypeName(normallyOpen));
 				object["contacts"] = contacts;
 			}
+			if (instance.inputs != 0)	// T-234: only an instance with its own input count, so older files keep their bytes
+				object["inputs"] = instance.inputs;
 			return withExtras(object, instance.extra);
 		}
 
@@ -2277,6 +2293,8 @@ namespace CircuitSimulator
 				item["pin"] = qint64(trace.pin);
 			if (!trace.name.isEmpty())
 				item["name"] = trace.name;
+			if (!trace.alias.isEmpty())
+				item["alias"] = trace.alias;
 			traces.append(withExtras(item, trace.extra));
 		}
 		if (!traces.isEmpty())

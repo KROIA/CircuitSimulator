@@ -1,5 +1,5 @@
 // @file UpdateCheck.cpp
-// @brief UpdateCheck: repository and version parsing, the release JSON, the checksum file and the daily limit (T-223).
+// @brief UpdateCheck: repository and version parsing, the release JSON, and the checksum file (T-223).
 #include "file/UpdateCheck.h"
 #include <QCryptographicHash>
 #include <QFile>
@@ -78,7 +78,11 @@ namespace CircuitSimulator
 
 	std::optional<UpdateRelease> UpdateCheck::parseRelease(const QByteArray& json)
 	{
-		const QJsonObject root = QJsonDocument::fromJson(json).object();
+		return releaseFromJson(QJsonDocument::fromJson(json).object());
+	}
+
+	std::optional<UpdateRelease> UpdateCheck::releaseFromJson(const QJsonObject& root)
+	{
 		const QString tag = root.value(QStringLiteral("tag_name")).toString().trimmed();
 		if (tag.isEmpty())
 			return std::nullopt;
@@ -88,6 +92,8 @@ namespace CircuitSimulator
 		release.htmlUrl = QUrl(root.value(QStringLiteral("html_url")).toString());
 		release.prerelease = root.value(QStringLiteral("prerelease")).toBool();
 		release.draft = root.value(QStringLiteral("draft")).toBool();
+		release.body = root.value(QStringLiteral("body")).toString();
+		release.publishedAt = QDateTime::fromString(root.value(QStringLiteral("published_at")).toString(), Qt::ISODate);
 		for (const QJsonValue& value : root.value(QStringLiteral("assets")).toArray())
 		{
 			const QJsonObject fields = value.toObject();
@@ -139,12 +145,5 @@ namespace CircuitSimulator
 		if (!hex.match(wanted).hasMatch())
 			return false;
 		return fileSha256(path) == wanted;
-	}
-
-	bool UpdateCheck::isDue(const QDateTime& lastCheck, const QDateTime& now)
-	{
-		if (!lastCheck.isValid() || lastCheck > now)
-			return true;
-		return lastCheck.secsTo(now) >= kIntervalSeconds;
 	}
 }

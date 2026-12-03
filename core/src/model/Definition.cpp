@@ -6,6 +6,7 @@
 #include "model/Project.h"
 #include <QRegularExpression>
 #include <QStringList>
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <functional>
@@ -989,11 +990,11 @@ namespace CircuitSimulator
 				result.shapes.push_back(lineShape({ x, -2 }, { x, -0.6 }));
 				result.shapes.push_back(lineShape({ x, 2 }, { x, 0.6 }));
 				if (!normallyOpen)
-					result.shapes.push_back(lineShape({ x, -0.6 }, { x + 0.45, -0.6 }));	// the hook of the NC contact
+					result.shapes.push_back(lineShape({ x, -0.6 }, { x + 0.6, -0.6 }));	// the hook of the NC contact, crossed by the blade
 				SymbolShape blade;
 				blade.type = SymbolShape::Type::Group;
 				blade.pivot = QPointF(x, 0.6);
-				blade.shapes = { lineShape({ x, 0.6 }, normallyOpen ? QPointF(x - 0.6, -0.5) : QPointF(x + 0.45, -0.6)) };
+				blade.shapes = { lineShape({ x, 0.6 }, normallyOpen ? QPointF(x - 0.6, -0.5) : QPointF(x + 0.5, -0.73)) };
 				blade.rules = { stateRule(SymbolRule::Target::Rotation, when, kBladeTurn, normallyOpen) };
 				result.shapes.push_back(blade);
 			}
@@ -1114,15 +1115,166 @@ namespace CircuitSimulator
 		return std::nullopt;
 	}
 
+	namespace
+	{
+		// The input number of a gate input pin: k for "INk" (k >= 1), 0 for any other name.
+		int inputNumber(const PinDecl& pin)
+		{
+			if (!pin.name.startsWith(QLatin1String("IN")))
+				return 0;
+			bool ok = false;
+			const int k = pin.name.mid(2).toInt(&ok);
+			return ok && k >= 1 && pin.name.mid(2) == QString::number(k) ? k : 0;
+		}
+
+		// The y of input k's pin and lead (IN1 at -1, 2 grid apart).
+		int inputY(int k)
+		{
+			return 2 * k - 3;
+		}
+
+		// The lead of a gate input: a line from (-3, y) to (-2, y) (either way round); the input number it serves, else 0.
+		int leadInput(const SymbolShape& shape)
+		{
+			if (shape.type != SymbolShape::Type::Line || shape.points.size() != 2 || !shape.rules.empty())
+				return 0;
+			const QPointF& a = shape.points[0];
+			const QPointF& b = shape.points[1];
+			if (a.y() != b.y() || std::min(a.x(), b.x()) != -3.0 || std::max(a.x(), b.x()) != -2.0)
+				return 0;
+			const double k = (a.y() + 3.0) / 2.0;
+			return k >= 1.0 && k == std::floor(k) ? int(k) : 0;
+		}
+
+		// `symbol` of a gate with `own` inputs, redrawn with `inputs`: the body rectangle (-2,-2)..(2, 2 own - 2) ends at
+		// 2 inputs - 2, the leads of the inputs that go are dropped, new ones follow the last lead, the bounds follow.
+		Symbol redrawnGate(const Symbol& symbol, int own, int inputs)
+		{
+			Symbol result = symbol;
+			result.shapes.clear();
+			const double bottom = double(2 * own - 2);
+			std::size_t afterLeads = 0;
+			int lastLead = 0;
+			for (const SymbolShape& shape : symbol.shapes)
+			{
+				const int lead = leadInput(shape);
+				if (lead > inputs)
+					continue;
+				SymbolShape copy = shape;
+				if (copy.type == SymbolShape::Type::Rect && copy.points.size() == 2)
+				{
+					QPointF& low = copy.points[0].y() > copy.points[1].y() ? copy.points[0] : copy.points[1];
+					const QPointF& high = &low == &copy.points[0] ? copy.points[1] : copy.points[0];
+					if (high.y() == -2.0 && low.y() == bottom)
+						low.setY(double(2 * inputs - 2));
+				}
+				result.shapes.push_back(copy);
+				if (lead > 0)
+				{
+					afterLeads = result.shapes.size();
+					lastLead = std::max(lastLead, lead);
+				}
+			}
+			std::vector<SymbolShape> added;
+			for (int k = lastLead + 1; k <= inputs; ++k)
+				added.push_back(lineShape({ -3, double(inputY(k)) }, { -2, double(inputY(k)) }));
+			result.shapes.insert(result.shapes.begin() + std::ptrdiff_t(afterLeads ? afterLeads : result.shapes.size()), added.begin(), added.end());
+			if (!result.bounds.isNull())
+				result.bounds.setHeight(std::max(0.0, result.bounds.height() + 2.0 * double(inputs - own)));
+			return result;
+		}
+	}
+
+	bool takesInputCount(const Definition& part)
+	{
+		if (part.kind() != Definition::Kind::Part || part.behaviour != Keys::kGate || part.symbols.empty())
+			return false;
+		const ParameterDecl* decl = part.parameter(Keys::kKind);
+		const QString* kind = decl ? std::get_if<QString>(&decl->defaultValue) : nullptr;
+		const QString gate = kind ? *kind : Keys::kAnd;
+		if (gate != Keys::kAnd && gate != Keys::kOr && gate != Keys::kNand && gate != Keys::kNor)
+			return false;
+		const std::vector<PinDecl>& pins = declaredPins(part);
+		int outputs = 0;
+		std::set<int> inputs;
+		for (const PinDecl& pin : pins)
+		{
+			if (pin.domain != Keys::kLogic)
+				return false;
+			if (pin.name == QLatin1String("OUT"))
+			{
+				++outputs;
+				continue;
+			}
+			const int k = inputNumber(pin);
+			if (k == 0 || pin.position != QPoint(-3, inputY(k)) || !inputs.insert(k).second)
+				return false;
+		}
+		const int count = int(inputs.size());
+		return outputs == 1 && count >= kMinInputs && count <= kMaxInputs && *inputs.rbegin() == count;
+	}
+
+	int ownInputs(const Definition& part)
+	{
+		return takesInputCount(part) ? int(declaredPins(part).size()) - 1 : 0;
+	}
+
+	int inputsOf(const Definition& part, const Instance& instance)
+	{
+		const int own = ownInputs(part);
+		return own != 0 && instance.inputs != 0 ? std::clamp(instance.inputs, kMinInputs, kMaxInputs) : own;
+	}
+
+	Definition withInputs(const Definition& part, int inputs)
+	{
+		Definition result = part;
+		const int own = ownInputs(part);
+		const int count = std::clamp(inputs, kMinInputs, kMaxInputs);
+		if (own == 0 || count == own)
+			return result;
+
+		// The inputs both have keep their pins (and so their wires); the others are dropped or added.
+		const std::vector<PinDecl>& pins = declaredPins(part);
+		const PinDecl* model = nullptr;
+		Id largest = 0;
+		std::vector<std::pair<Id, PinDecl>> kept;
+		for (const PinDecl& pin : pins)
+		{
+			largest = std::max(largest, pin.id());
+			const int k = inputNumber(pin);
+			if (k == 1)
+				model = &pin;
+			if (k <= count)	// OUT is 0
+				kept.emplace_back(pin.id(), pin);
+		}
+		result.setPins(kept);
+		for (int k = own + 1; k <= count; ++k)
+		{
+			PinDecl pin = *model;
+			pin.name = QStringLiteral("IN%1").arg(k);
+			pin.position = QPoint(-3, inputY(k));
+			pin.designation = model->designation == model->name ? pin.name : QString();
+			result.addPin(pin, largest + Id(k - own));
+		}
+		for (auto& entry : result.symbols)
+			entry.second = redrawnGate(entry.second, own, count);
+		result.renewStamp();
+		return result;
+	}
+
 	const Definition* Project::definitionOf(const Instance& instance) const
 	{
 		const Definition* part = definition(instance.definition);
-		if (!part || instance.contacts.empty() || !takesContactList(*part))
+		if (!part)
 			return part;
-		auto& entry = m_withContacts[{ part->id(), instance.contacts }];
+		const bool contacts = !instance.contacts.empty() && takesContactList(*part);
+		const bool inputs = !contacts && instance.inputs != 0 && takesInputCount(*part);
+		if (!contacts && !inputs)
+			return part;
+		auto& entry = m_derived[{ part->id(), contacts ? instance.contacts : std::vector<bool>(), inputs ? instance.inputs : 0 }];
 		if (!entry.second || entry.first != part->stamp())
 		{
-			entry.second = std::make_shared<const Definition>(withContacts(*part, instance.contacts));
+			entry.second = std::make_shared<const Definition>(contacts ? withContacts(*part, instance.contacts) : withInputs(*part, instance.inputs));
 			entry.first = part->stamp();
 		}
 		return entry.second.get();

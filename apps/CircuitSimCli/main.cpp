@@ -42,10 +42,9 @@ namespace
 	// The value of `--name`; commas split values, so they are joined back for paths.
 	QString value(const CommandLineParser::ArgumentList& arguments, const char* name)
 	{
-		const CommandLineParser::Argument argument = arguments.getArgument(name);	// a copy: keep it alive while reading
 		QStringList parts;
 		if (arguments.hasArgument(name))
-			for (const std::string& part : argument.getValues())
+			for (const std::string& part : arguments.getArgument(name).getValues())	// by value on a temporary (CommandLineParser 1.1.0)
 				parts.append(QString::fromStdString(part));
 		return parts.join(',');
 	}

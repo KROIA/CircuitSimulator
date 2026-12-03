@@ -115,6 +115,8 @@ namespace CircuitSimulator
 		bool isReadOnly() const { return m_readOnly; }
 		// The locked file; empty while none (untitled, read-only, or no project).
 		QString lockedFile() const;
+		// The project's file (the last saved one, also while it has unsaved changes); empty while untitled or no project.
+		QString projectFile() const;
 		QStringList recentFiles() const;
 		QAction* recentAction() const { return m_recentAction; }
 		QMenu* recentMenu() const { return m_recentMenu; }

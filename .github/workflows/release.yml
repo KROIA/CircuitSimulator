@@ -141,6 +141,7 @@ jobs:
             build/installer/CircuitSim-Setup-${{ env.VERSION }}.exe
             build/installer/CircuitSim-Setup-${{ env.VERSION }}.exe.sha256
             build/portable/${{ env.PRESET }}/CircuitSim-${{ env.VERSION }}.zip
+            build/installer/changelog.json
           if-no-files-found: error
 
       - name: GitHub release
@@ -153,3 +154,11 @@ jobs:
             build/installer/CircuitSim-Setup-${{ env.VERSION }}.exe.sha256
             build/portable/${{ env.PRESET }}/CircuitSim-${{ env.VERSION }}.zip
           fail_on_unmatched_files: true
+
+      # T-239 (D-074): changelog.json (tools/release/changelogs/<version>.json, copied by make_installer.bat) is the data
+      # of the app's "What's new" dialog. A release without it still works: the app shows the release notes instead.
+      - name: Changelog asset
+        if: github.ref_type == 'tag' && hashFiles('build/installer/changelog.json') != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          files: build/installer/changelog.json

@@ -331,7 +331,7 @@ namespace CircuitSimulator
 						 { QStringLiteral("behaviour"), Type::Text, false, QStringLiteral("behaviour key selected (query.behaviours)") },
 						 { QStringLiteral("category"), Type::Text, false, QStringLiteral("category key filled in; default custom") },
 						 { QStringLiteral("standard"), Type::Text, false, QStringLiteral("IEC (default) or ANSI") } },
-					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "New Part...")), {}, iconPath("generic") },
+					   CommandFlag::EditMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "New Part...")), {}, iconPath("dialog.newPart") },
 					 projectOpen, [editors](CommandContext&, const QVariantMap& args) {
 						 const QString id = QStringLiteral("dialog.newPart");
 						 SymbolEditors* all = editors();

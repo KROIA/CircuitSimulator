@@ -52,12 +52,7 @@ namespace LatchSliceTestHelpers
 	// Makes the ribbon tab with object name `tab` current, through its tab bar.
 	inline bool selectRibbonTab(const QString& tab)
 	{
-		QWidget* page = UnitTest::Gui::find<QWidget>(tab);
-		QWidget* parent = page ? page->parentWidget() : nullptr;
-		while (parent && !qobject_cast<QTabWidget*>(parent))
-			parent = parent->parentWidget();
-		QTabWidget* tabs = qobject_cast<QTabWidget*>(parent);
-		return tabs && UnitTest::Gui::selectTab(tabs, tabs->tabText(tabs->indexOf(page)));
+		return ParityTestHelpers::selectRibbonTab(tab);	// waits for the tab (I-056)
 	}
 }
 

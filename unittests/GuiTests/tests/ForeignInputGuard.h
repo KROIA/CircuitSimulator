@@ -4,8 +4,11 @@
 // without the system's effect (I-036).
 #pragma once
 
+#include <QAbstractSpinBox>
 #include <QApplication>
+#include <QDialog>
 #include <QEvent>
+#include <QPointer>
 #include <QFocusEvent>
 #include <QObject>
 #include <QWidget>
@@ -120,6 +123,62 @@ namespace ForeignInputGuardTestHelpers
 			QApplication::processEvents();
 			return window.windowHandle() && window.windowHandle()->isExposed();
 		}, timeoutMs);
+	}
+
+	// I-056: makes the window of `widget` the active window and waits until the platform reports it. Under load (Debug)
+	// the activation of a freshly shown window arrives late; until then no widget of it has the focus (hasFocus() is
+	// false, setFocus() only remembers the focus child) and a focus-out commits nothing. False when not active in time.
+	inline bool activateAndWait(QWidget& widget, int timeoutMs = 3000)
+	{
+		QPointer<QWidget> window(widget.window());
+		if (QApplication::activeWindow() == window)
+			return true;
+		window->raise();
+		window->activateWindow();
+		return UnitTest::Gui::waitFor([&window]() {
+			QApplication::processEvents();
+			return window && QApplication::activeWindow() == window;
+		}, timeoutMs);
+	}
+
+	// I-056: waits until `widget` has the keyboard focus, activating its window first (a one-shot hasFocus() check races
+	// the activation). Gives no focus itself: what the test asserts (the app moved the focus there) stays asserted.
+	inline bool waitForFocus(QWidget* widget, int timeoutMs = 5000)
+	{
+		QPointer<QWidget> target(widget);
+		if (!target)
+			return false;
+		activateAndWait(*target);
+		return UnitTest::Gui::waitFor([&target]() {
+			QApplication::processEvents();
+			return target && target->hasFocus();
+		}, timeoutMs);
+	}
+
+	// I-056: types `value` into the spin box and commits it deterministically, so its editingFinished handler runs exactly
+	// once. UnitTest::Gui::setSpinValue commits by focus-out, which needs the active window (activated first); when the
+	// focus-out committed nothing (the activation was refused or lost) Return commits instead, as a user's Enter does.
+	// Return is not used inside a QDialog (it would press the default button): there the call fails. True when the
+	// spin box committed and shows `value`.
+	template <class Spin, class Value>
+	inline bool commitSpinValue(Spin* spin, Value value)
+	{
+		if (!spin)
+			return false;
+		activateAndWait(*spin);
+		int finished = 0;
+		const QMetaObject::Connection counter = QObject::connect(spin, &QAbstractSpinBox::editingFinished, [&finished]() { ++finished; });
+		QPointer<Spin> alive(spin);
+		UnitTest::Gui::setSpinValue(spin, value);
+		bool inDialog = false;
+		for (QWidget* parent = alive ? alive->parentWidget() : nullptr; parent && !inDialog; parent = parent->parentWidget())
+			inDialog = qobject_cast<QDialog*>(parent) != nullptr;
+		if (alive && finished == 0 && !inDialog)
+			UnitTest::Gui::keyClick(alive, Qt::Key_Return);
+		if (!alive)
+			return finished > 0;
+		QObject::disconnect(counter);
+		return finished > 0 && qAbs(double(alive->value()) - double(value)) < 1e-9;
 	}
 
 	// While it lives, QToolTip shows a tip at once (I-036). Qt takes the tool tip effect from the Windows settings: with

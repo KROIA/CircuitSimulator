@@ -1,0 +1,122 @@
+{
+  "format": 1,
+  "version": "0.7.0",
+  "date": "2026-12-05",
+  "entries": [
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "Updates: a green button at the top right shows a new version; one click downloads, installs and restarts - your project opens again",
+        "de": "Updates: Eine grüne Schaltfläche oben rechts zeigt eine neue Version; ein Klick lädt herunter, installiert und startet neu - das Projekt öffnet sich wieder"
+      }
+    },
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "Scope: zoom the time axis with Ctrl + mouse wheel; two cursors show the time difference and the frequency",
+        "de": "Oszilloskop: Strg + Mausrad zoomt die Zeitachse; zwei Cursor zeigen Zeitdifferenz und Frequenz"
+      }
+    },
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "Scope: add a whole logic net as a lane (right-click a wire, Add to Scope)",
+        "de": "Oszilloskop: ein ganzes Logiknetz als Spur hinzufügen (Rechtsklick auf eine Leitung, Zum Oszilloskop hinzufügen)"
+      }
+    },
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "Scope lanes can have an alias",
+        "de": "Oszilloskop-Spuren können einen Alias haben"
+      }
+    },
+    {
+      "topic": "features",
+      "kind": "new",
+      "text": {
+        "en": "While simulating, a click on a wire highlights its Scope lane",
+        "de": "Während der Simulation hebt ein Klick auf eine Leitung ihre Oszilloskop-Spur hervor"
+      }
+    },
+    {
+      "topic": "module:logic",
+      "kind": "new",
+      "text": {
+        "en": "AND, OR, NAND and NOR take 2 to 8 inputs: press + and - on the sheet",
+        "de": "UND, ODER, NAND und NOR haben 2 bis 8 Eingänge: + und - auf dem Blatt"
+      },
+      "details": {
+        "en": "The separate 3- and 4-input gates are gone; older projects still open.",
+        "de": "Die separaten Gatter mit 3 und 4 Eingängen entfallen; ältere Projekte öffnen sich weiterhin."
+      }
+    },
+    {
+      "topic": "module:logic",
+      "kind": "new",
+      "text": {
+        "en": "Logic wires show their signal type: bit solid, integer dashed, real dash-dot",
+        "de": "Logikleitungen zeigen ihren Signaltyp: Bit durchgezogen, Ganzzahl gestrichelt, Real strichpunktiert"
+      }
+    },
+    {
+      "topic": "module:logic",
+      "kind": "new",
+      "text": {
+        "en": "Timers, counters and flip-flops show a small signal preview in the tooltip and in Properties"
+      }
+    },
+    {
+      "topic": "module:logic",
+      "kind": "changed",
+      "text": {
+        "en": "Joining logic nets of different signal types is now refused while editing",
+        "de": "Das Verbinden von Logiknetzen verschiedener Signaltypen wird beim Bearbeiten abgelehnt"
+      }
+    },
+    {
+      "topic": "module:electrical",
+      "kind": "improved",
+      "text": {
+        "en": "NC contact symbols follow SN EN 60617; the arc is gone from main contacts",
+        "de": "Öffner-Symbole folgen SN EN 60617; der Bogen an Hauptkontakten entfällt"
+      }
+    },
+    {
+      "topic": "module:electrical",
+      "kind": "improved",
+      "text": {
+        "en": "Pushbuttons and switches take extra contacts with + and -",
+        "de": "Taster und Schalter erhalten weitere Kontakte mit + und -"
+      }
+    },
+    {
+      "topic": "files",
+      "kind": "improved",
+      "text": {
+        "en": "Examples use the compact title block and the newest library parts",
+        "de": "Beispiele verwenden das kompakte Schriftfeld und die neuesten Bibliotheksbauteile"
+      }
+    },
+    {
+      "topic": "files",
+      "kind": "improved",
+      "text": {
+        "en": "New optional file key inputs; the format version stays 2",
+        "de": "Neuer optionaler Dateischlüssel inputs; die Formatversion bleibt 2"
+      }
+    },
+    {
+      "topic": "performance",
+      "kind": "removed",
+      "text": {
+        "en": "Opening large projects is faster",
+        "de": "Große Projekte öffnen schneller"
+      }
+    }
+  ]
+}

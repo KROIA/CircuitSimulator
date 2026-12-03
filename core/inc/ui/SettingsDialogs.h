@@ -37,8 +37,8 @@ namespace CircuitSimulator
 	class UpdateNotice;
 
 	// The AppSettings editor in a modal dialog "settingsDialog" (editor "settingsDialog.editor"): the groups of
-	// AppSettingsStore. Save validates (a shortcut clash shows a message box and nothing is saved), applies and writes
-	// the values, then closes the dialog; Cancel closes it. The library's buttons are "save_pushButton",
+	// AppSettingsStore::dialogGroups(). Save validates (a shortcut clash shows a message box and nothing is saved), applies
+	// and writes settings.json, then closes the dialog; Cancel closes it. The library's buttons are "save_pushButton",
 	// "cancel_pushButton" and "resetGroup_pushButton" (reset all of the shown group); each row has its own reset.
 	// Group Navigation (T-094): the mouse-button field of view.up, view.down, view.back and view.forward is a capture
 	// field "settings.mouseButton.<command id>": click into it and press a mouse button other than the left, right and
@@ -46,11 +46,15 @@ namespace CircuitSimulator
 	// it; other keys and pasting do nothing.
 	// Group General (T-147): the data folder field "settings.dataFolder" (empty = the default, shown as its placeholder;
 	// AppFolders::userDataDirectory) with a Browse button "settings.dataFolder.browse".
-	// Group Updates (T-223): the checkbox "settings.updates.enabled" (check once a day), the repository field
+	// Group Updates (T-223): the checkbox "settings.updates.enabled" (check at every start, T-237), the repository field
 	// "settings.updates.repository", and on the checkbox's row the button "settings.updates.checkNow" with the result
 	// label "settings.updates.status" (checking, up to date, version X available, the check failed). Check now runs
 	// UpdateNotice::checkNow with the repository in the field, whether the checkbox is on or not, and needs
 	// setUpdates(); without it the button is not there.
+	// Group Wire styles (T-233): per signal type <type> (bit, int, real) the colour field
+	// "settings.wireStyles.<type>.colour" ("#rrggbb"; empty = the theme's colour, shown as the placeholder) with the colour
+	// button "settings.wireStyles.<type>.colourButton" next to it: it shows the colour in effect (the field's, else the
+	// theme's) and opens a colour dialog that writes the chosen colour into the field.
 	// Key rows (T-153): the rows with a key field (Navigation, Shortcuts, Part shortcuts) and the mouse-button rows form
 	// a grid: the labels share one left-aligned column as wide as the widest of these labels, every key field is
 	// keyFieldWidth() wide (the mouse-button fields mouseFieldWidth()), followed by its clear and reset buttons; spare
@@ -78,7 +82,8 @@ namespace CircuitSimulator
 		static int mouseFieldWidth(const QWidget& field);
 
 	protected:
-		// The editor hides itself after Save or Cancel: the dialog closes with it.
+		// The rows of the editor (capture, data folder, update and key fields). The dialog closes on the editor's saved()
+		// and cancelled() signals.
 		bool eventFilter(QObject* watched, QEvent* event) override;
 
 	private:
@@ -92,6 +97,10 @@ namespace CircuitSimulator
 		// The Updates rows (T-223): object names, and Check now with its result label on the checkbox row.
 		void makeUpdateRow(QWidget* row, bool checkbox);
 		void nameUpdateField(QWidget* input);
+		// The wire colour rows (T-233): the colour button next to the field; the field's name, placeholder and the
+		// button's swatch, also after a reset replaced the field.
+		void makeColourRow(QWidget* row, const QString& type);
+		void nameColourField(QWidget* input);
 		bool captureEvent(QObject* field, QEvent* event);
 		// Key rows (T-153): the row joins the grid (label column, fixed field width, spare width at the end).
 		void makeKeyRow(QWidget* row, QWidget* input);

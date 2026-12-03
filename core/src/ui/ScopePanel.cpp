@@ -41,6 +41,7 @@ namespace CircuitSimulator
 
 		constexpr double kGrabPixels = 4.0;		// px around a cursor line that drags it
 		constexpr int kScrollSteps = 10;		// wheel notches per window width
+		constexpr int kPresetWindows = 5;		// the window box's fixed entries (1 s .. All); a Custom entry follows
 		const char* const kSourceName = "scope.signalSource";
 
 		CommandResult failure(std::vector<Diagnostic> diagnostics)
@@ -76,13 +77,36 @@ namespace CircuitSimulator
 			return ref.sampled();
 		}
 
+		// One lane: the same ref, or two refs of the same net (T-232: a lane saved by a wire of a net that has a net label now).
+		bool sameLane(const Project& project, const QUuid& root, const SignalRef& a, const SignalRef& b)
+		{
+			if (a == b)
+				return true;
+			if (a.kind != SignalRef::Kind::Net || b.kind != SignalRef::Kind::Net || a.path != b.path)
+				return false;
+			const std::optional<SignalRef> net = netSignal(project, root, a.path, a.instance);
+			return net && net == netSignal(project, root, b.path, b.instance);
+		}
+
+		// scope.unsupportedSignal (T-231): `names` (notations, joined by ", ") are analog and cannot be shown.
+		Diagnostic unsupported(const QString& names, Diagnostic::Severity severity)
+		{
+			Diagnostic diagnostic;
+			diagnostic.source = Diagnostic::Source::Command;
+			diagnostic.severity = severity;
+			diagnostic.code = QStringLiteral("scope.unsupportedSignal");
+			diagnostic.arguments = QStringList{ names };
+			return diagnostic;
+		}
+
 		// A saved lane (Project::scope, T-174) and the reference it stands for: the same ids.
 		const std::pair<ScopeTrace::Kind, SignalRef::Kind> kTraceKinds[] = {
 			{ ScopeTrace::Kind::Signal, SignalRef::Kind::Signal },
 			{ ScopeTrace::Kind::Command, SignalRef::Kind::Command },
 			{ ScopeTrace::Kind::Potential, SignalRef::Kind::Potential },
 			{ ScopeTrace::Kind::Current, SignalRef::Kind::Current },
-			{ ScopeTrace::Kind::Measure, SignalRef::Kind::Measure } };
+			{ ScopeTrace::Kind::Measure, SignalRef::Kind::Measure },
+			{ ScopeTrace::Kind::Net, SignalRef::Kind::Net } };
 
 		SignalRef refOf(const ScopeTrace& trace)
 		{
@@ -195,12 +219,23 @@ namespace CircuitSimulator
 		m_followBox->setObjectName(QStringLiteral("scope.follow"));
 		m_followBox->setToolTip(tr("The window ends at the latest time; scrolling turns this off."));
 		m_followBox->setChecked(true);
+		m_showAll = new QAction(tr("Show All"), this);
+		m_showAll->setObjectName(QStringLiteral("scope.showAll"));
+		m_showAll->setToolTip(tr("Shows the whole recorded time (Ctrl+0). Ctrl+wheel over the diagram zooms the time."));
+		m_showAll->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_0));
+		m_showAll->setShortcutContext(Qt::WidgetWithChildrenShortcut);
+		addAction(m_showAll);
+		connect(m_showAll, &QAction::triggered, this, [this]() { setTimeWindow(0.0); });
+		QToolButton* showAllButton = new QToolButton(this);
+		showAllButton->setObjectName(QStringLiteral("scope.showAllButton"));
+		showAllButton->setDefaultAction(m_showAll);
 		m_readout = new QLabel(this);
 		m_readout->setObjectName(QStringLiteral("scope.readout"));
 		m_hover = new QLabel(this);
 		m_hover->setObjectName(QStringLiteral("scope.hover"));
 		tools->addWidget(windowLabel);
 		tools->addWidget(m_windowBox);
+		tools->addWidget(showAllButton);
 		tools->addWidget(m_followBox);
 		tools->addSpacing(12);
 		tools->addWidget(m_readout);
@@ -227,6 +262,21 @@ namespace CircuitSimulator
 		m_table->setHeaderLabels({ tr("Signal"), tr("Cursor 1"), tr("Cursor 2") });
 		m_table->setRootIsDecorated(false);
 		m_table->setUniformRowHeights(true);
+		m_table->setEditTriggers(QAbstractItemView::NoEditTriggers);	// only the name, by F2 or a double click
+		connect(m_table, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem* item, int column) {
+			if (column == 0)
+				m_table->editItem(item, 0);
+		});
+		connect(m_table, &QTreeWidget::itemChanged, this, [this](QTreeWidgetItem* item, int column) {
+			const int row = m_table->indexOfTopLevelItem(item);
+			if (m_updatingTable || column != 0 || row < 0 || row >= int(m_lanes.size()))
+				return;
+			const Lane& lane = m_lanes[std::size_t(row)];
+			const QString text = item->text(0).trimmed();
+			if (text != lane.shownName())
+				m_hub.run(QStringLiteral("scope.alias"), { { QStringLiteral("signal"), lane.notation }, { QStringLiteral("alias"), text } });
+			updateTable();	// the name shown, also after a refusal
+		});
 		m_table->setAcceptDrops(true);
 		m_table->viewport()->setAcceptDrops(true);
 		m_table->installEventFilter(this);
@@ -307,7 +357,104 @@ namespace CircuitSimulator
 				restoreSaved();
 			}
 		});
+		// Undo and redo of scope.alias change the saved aliases (T-229).
+		connect(&session, &ProjectSession::documentChanged, this, [this]() {
+			readAliases();
+			followNets();
+			followSelection();
+		});
+		// T-232: the lanes of the selected wires' nets are highlighted.
+		connect(&session, &ProjectSession::selectionChanged, this, [this]() { followSelection(); });
+		connect(&session, &ProjectSession::modeChanged, this, [this]() { followSelection(); });
 		restoreSaved();
+	}
+
+	std::optional<InstancePath> ScopePanel::scopePath(const CommandContext& context, const QUuid& block, const InstancePath& path)
+	{
+		if (context.simulating())
+			return livePath(context, block, path);
+		if (context.project.root.isNull() || blockAtPath(context.project, context.project.root, path) != block)
+			return std::nullopt;
+		return path;
+	}
+
+	QString ScopePanel::netNotation(const CommandContext& context, const QUuid& block, const InstancePath& path, Id element)
+	{
+		const std::optional<InstancePath> at = scopePath(context, block, path);
+		if (!at)
+			return {};
+		const QUuid root = rootOf(context);
+		const std::optional<SignalRef> ref = netSignal(context.project, root, *at, element);
+		if (!ref || !scopeable(context.project, root, *ref))
+			return {};
+		return signalToText(context.project, root, *ref);
+	}
+
+	std::vector<int> ScopePanel::highlightedLanes() const
+	{
+		std::vector<int> lanes;
+		for (std::size_t k = 0; k < m_lanes.size(); ++k)
+			if (m_lanes[k].highlighted)
+				lanes.push_back(int(k));
+		return lanes;
+	}
+
+	void ScopePanel::followNets()
+	{
+		const CommandContext& context = m_hub.session().context();
+		if (context.project.root.isNull())
+			return;
+		const QUuid root = rootOf(context);
+		bool changed = false;
+		for (Lane& lane : m_lanes)
+		{
+			if (lane.ref.kind != SignalRef::Kind::Net)
+				continue;
+			const SignalLookup named = signalFromText(context.project, root, lane.notation);
+			if (named.ok() && named.ref == lane.ref)
+				continue;	// still names it
+			const QString text = signalToText(context.project, root, lane.ref);
+			if (text.isEmpty() || text == lane.notation)
+				continue;	// the net is gone: the lane stays, without points
+			lane.notation = text;
+			changed = true;
+		}
+		if (!changed)
+			return;
+		updateTable();
+		scheduleRender();
+	}
+
+	void ScopePanel::followSelection()
+	{
+		const CommandContext& context = m_hub.session().context();
+		const QUuid root = rootOf(context);
+		std::vector<SignalRef> nets;
+		if (!context.project.root.isNull())
+			if (const std::optional<InstancePath> path = scopePath(context, context.block, context.instancePath))
+				for (Id id : context.selection)
+					if (const std::optional<SignalRef> net = netSignal(context.project, root, *path, id))
+						nets.push_back(*net);
+		bool changed = false;
+		for (Lane& lane : m_lanes)
+		{
+			bool on = false;
+			if (!nets.empty() && lane.ref.kind == SignalRef::Kind::Net)
+			{
+				// By the net's ref now (the lane may name it by another of its elements).
+				const std::optional<SignalRef> net = netSignal(context.project, root, lane.ref.path, lane.ref.instance);
+				on = net && std::find(nets.begin(), nets.end(), *net) != nets.end();
+			}
+			if (on != lane.highlighted)
+			{
+				lane.highlighted = on;
+				changed = true;
+			}
+		}
+		if (!changed)
+			return;
+		updateTable();
+		scheduleRender();
 	}
 
 	void ScopePanel::restoreSaved()
@@ -316,15 +463,25 @@ namespace CircuitSimulator
 		const ProjectScope saved = context.project.scope;
 		m_restoring = true;
 		m_lanes.clear();
+		m_hidden.clear();
+		m_hiddenNames.clear();
 		m_cursors[0].reset();
 		m_cursors[1].reset();
 		for (const ScopeTrace& trace : saved.traces)
 		{
 			const SignalRef ref = refOf(trace);
 			const QString text = context.project.root.isNull() ? QString() : signalToText(context.project, context.project.root, ref);
-			if (text.isEmpty() || std::any_of(m_lanes.begin(), m_lanes.end(), [&ref](const Lane& lane) { return lane.ref == ref; }))
+			if (text.isEmpty()
+				|| std::any_of(m_lanes.begin(), m_lanes.end(), [&](const Lane& lane) { return sameLane(context.project, context.project.root, lane.ref, ref); }))
 				continue;	// its part is gone (or a duplicate): skipped, and dropped at the next change
-			m_lanes.push_back({ text, ref });
+			if (!scopeable(context.project, context.project.root, ref))
+			{
+				// An analog lane (T-231): not shown, kept in the project.
+				m_hidden.push_back(trace);
+				m_hiddenNames.append(text);
+				continue;
+			}
+			m_lanes.push_back({ text, ref, trace.alias });
 		}
 		setTimeWindow(saved.window);
 		lanesChanged();
@@ -342,14 +499,57 @@ namespace CircuitSimulator
 		ProjectScope scope = project.scope;	// keeps unknown keys
 		scope.traces.clear();
 		for (const Lane& lane : m_lanes)
-		{
-			// By the project's root, also while a block runs standalone (the lane's ref is then relative to that block).
-			const SignalLookup lookup = signalFromText(project, project.root, lane.notation);
-			if (lookup.ok())
-				scope.traces.push_back(traceOf(lookup.ref));
-		}
+			if (const std::optional<ScopeTrace> trace = savedTraceOf(lane))
+				scope.traces.push_back(*trace);
+		scope.traces.insert(scope.traces.end(), m_hidden.begin(), m_hidden.end());	// T-231: kept, not shown
 		scope.window = m_window;
 		session.setScope(scope);	// a change makes the document modified, without an undo step (I-041)
+	}
+
+	std::optional<ScopeTrace> ScopePanel::savedTraceOf(const Lane& lane) const
+	{
+		// By the project's root, also while a block runs standalone (the lane's ref is then relative to that block).
+		const Project& project = m_hub.session().context().project;
+		if (project.root.isNull())
+			return std::nullopt;
+		const SignalLookup lookup = signalFromText(project, project.root, lane.notation);
+		if (!lookup.ok())
+			return std::nullopt;
+		ScopeTrace trace = traceOf(lookup.ref);
+		trace.alias = lane.alias;
+		return trace;
+	}
+
+	void ScopePanel::readAliases()
+	{
+		const Project& project = m_hub.session().context().project;
+		bool changed = false;
+		for (Lane& lane : m_lanes)
+		{
+			const std::optional<ScopeTrace> wanted = savedTraceOf(lane);
+			if (!wanted)
+				continue;
+			for (const ScopeTrace& trace : project.scope.traces)
+				if (trace.sameSignal(*wanted) && trace.alias != lane.alias)
+				{
+					lane.alias = trace.alias;
+					changed = true;
+				}
+		}
+		if (!changed)
+			return;
+		updateTable();
+		scheduleRender();
+	}
+
+	int ScopePanel::laneIndex(const QString& signal) const
+	{
+		const CommandContext& context = m_hub.session().context();
+		const SignalLookup lookup = signalFromText(context.project, rootOf(context), signal);
+		for (std::size_t k = 0; k < m_lanes.size(); ++k)
+			if (m_lanes[k].notation.compare(signal, Qt::CaseInsensitive) == 0 || (lookup.ok() && m_lanes[k].ref == lookup.ref))
+				return int(k);
+		return -1;
 	}
 
 	ScopePanel::~ScopePanel() = default;
@@ -362,7 +562,7 @@ namespace CircuitSimulator
 		const auto hasLanes = [this](const CommandContext&) { return !m_lanes.empty(); };
 
 		registry.add({ QStringLiteral("scope.add"),
-					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Adds a signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a potential Q1.13; it shows the panel.")),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Adds a logic or boolean signal to the Scope panel as a lane, e.g. K1.output, M1.mode or a logic pin K2.OUT; it shows the panel. Analog signals are refused.")),
 					   { { QStringLiteral("signal"), Type::Text, true, QStringLiteral("notation, e.g. K1.output") } }, anyMode,
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Add to Scope")), {}, QStringLiteral(":/icons/commands/scope.add.svg") },
 					 projectOpen, [this](CommandContext&, const QVariantMap& args) {
@@ -387,9 +587,46 @@ namespace CircuitSimulator
 					 });
 		registry.add({ QStringLiteral("scope.clear"), QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Removes every lane and both cursors from the Scope panel.")), {},
 					   anyMode, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Clear Scope")), {}, QStringLiteral(":/icons/commands/scope.clear.svg") },
-					 hasLanes, [this](CommandContext&, const QVariantMap&) {
+					 [this](const CommandContext&) { return !m_lanes.empty() || !m_hidden.empty(); },	// hidden lanes too (T-231)
+					 [this](CommandContext&, const QVariantMap&) {
 						 clear();
 						 return CommandResult();
+					 });
+		registry.add({ QStringLiteral("scope.alias"),
+					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Sets the name a Scope lane shows instead of its notation, also in the exports; an empty alias shows the notation again.")),
+					   { { QStringLiteral("signal"), Type::Text, true, QStringLiteral("notation of a lane") },
+						 { QStringLiteral("alias"), Type::Text, false, QStringLiteral("the lane's name; empty: the notation") } },
+					   anyMode | CommandFlag::ChangesDocument, QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Rename Scope Lane")), {}, {} },
+					 hasLanes, [this](CommandContext& context, const QVariantMap& args) {
+						 const int index = laneIndex(args.value(QStringLiteral("signal")).toString().trimmed());
+						 if (index < 0)
+							 return badArgument(QStringLiteral("scope.alias"), QStringLiteral("signal"));
+						 Lane& lane = m_lanes[std::size_t(index)];
+						 QString alias = args.value(QStringLiteral("alias")).toString().trimmed();
+						 if (alias == lane.notation)
+							 alias.clear();
+						 if (alias == lane.alias)
+							 return CommandResult();
+						 // The saved lane takes the alias now; the session makes the change one undo step.
+						 const std::optional<ScopeTrace> before = savedTraceOf(lane);
+						 lane.alias = alias;
+						 CommandResult result;
+						 if (before)
+						 {
+							 ScopeTrace after = *before;
+							 after.alias = alias;
+							 for (ScopeTrace& trace : context.project.scope.traces)
+								 if (trace.sameSignal(after))
+								 {
+									 trace.alias = alias;
+									 result.project.scopeAlias = ProjectChange::Swap<ScopeTrace>{ *before, after };
+								 }
+						 }
+						 if (!result.project.scopeAlias)
+							 storeSaved();	// a lane not saved yet: no undo step
+						 updateTable();
+						 scheduleRender();
+						 return result;
 					 });
 		registry.add({ QStringLiteral("scope.export"),
 					   QStringLiteral(QT_TRANSLATE_NOOP("Commands", "Writes the Scope panel's lanes, time window and cursors as a timing diagram (SVG, PNG) or a table (CSV).")),
@@ -435,10 +672,16 @@ namespace CircuitSimulator
 				*problems = lookup.diagnostics;
 			return false;
 		}
-		if (std::any_of(m_lanes.begin(), m_lanes.end(), [&lookup](const Lane& lane) { return lane.ref == lookup.ref; }))
-			return true;
 		const QString text = signalToText(context.project, root, lookup.ref);
-		m_lanes.push_back({ text.isEmpty() ? notation : text, lookup.ref });
+		if (!scopeable(context.project, root, lookup.ref))
+		{
+			if (problems)
+				*problems = { unsupported(text.isEmpty() ? notation : text, Diagnostic::Severity::Error) };
+			return false;
+		}
+		if (std::any_of(m_lanes.begin(), m_lanes.end(), [&](const Lane& lane) { return sameLane(context.project, root, lane.ref, lookup.ref); }))
+			return true;
+		m_lanes.push_back({ text.isEmpty() ? notation : text, lookup.ref, {} });
 		// A potential or a current is recorded from now on (T-172); the runner's latest frame has its trace at once.
 		if (traced(lookup.ref) && context.runner && context.runner->addTrace(lookup.ref))
 			m_frame = context.runner->frame();
@@ -448,14 +691,10 @@ namespace CircuitSimulator
 
 	bool ScopePanel::removeSignal(const QString& notation)
 	{
-		const CommandContext& context = m_hub.session().context();
-		const SignalLookup lookup = signalFromText(context.project, rootOf(context), notation);
-		const auto found = std::find_if(m_lanes.begin(), m_lanes.end(), [&](const Lane& lane) {
-			return lane.notation.compare(notation, Qt::CaseInsensitive) == 0 || (lookup.ok() && lane.ref == lookup.ref);
-		});
-		if (found == m_lanes.end())
+		const int index = laneIndex(notation);
+		if (index < 0)
 			return false;
-		m_lanes.erase(found);
+		m_lanes.erase(m_lanes.begin() + index);
 		lanesChanged();
 		return true;
 	}
@@ -475,9 +714,18 @@ namespace CircuitSimulator
 	void ScopePanel::clear()
 	{
 		m_lanes.clear();
+		m_hidden.clear();	// T-231: the hidden lanes go too
+		m_hiddenNames.clear();
 		m_cursors[0].reset();
 		m_cursors[1].reset();
 		lanesChanged();
+	}
+
+	std::optional<Diagnostic> ScopePanel::hiddenNotice() const
+	{
+		if (m_hiddenNames.isEmpty())
+			return std::nullopt;
+		return unsupported(m_hiddenNames.join(QStringLiteral(", ")), Diagnostic::Severity::Info);
 	}
 
 	void ScopePanel::setTimeWindow(double seconds)
@@ -488,11 +736,46 @@ namespace CircuitSimulator
 		if (!m_follow)
 			m_from = view().from;	// the window keeps its start
 		m_window = width;
-		const int index = m_windowBox->findData(width);
-		if (index >= 0 && index != m_windowBox->currentIndex())
-			m_windowBox->setCurrentIndex(index);
+		// A preset entry, else the Custom entry after them (T-229), there only while it is the window.
+		const QSignalBlocker blocker(m_windowBox);
+		int index = -1;
+		for (int k = 0; k < kPresetWindows && index < 0; ++k)
+			if (m_windowBox->itemData(k).toDouble() == width)
+				index = k;
+		if (index < 0)
+		{
+			if (m_windowBox->count() == kPresetWindows)
+				m_windowBox->addItem(QString());
+			index = kPresetWindows;
+			m_windowBox->setItemText(index, tr("Custom (%1)").arg(TraceRenderer::durationText(width)));
+			m_windowBox->setItemData(index, width);
+		}
+		m_windowBox->setCurrentIndex(index);
+		if (index < kPresetWindows && m_windowBox->count() > kPresetWindows)
+			m_windowBox->removeItem(kPresetWindows);
 		storeSaved();
 		scheduleRender();
+	}
+
+	void ScopePanel::zoomAt(double time, double factor)
+	{
+		const double end = endTime();
+		if (end <= 0 || !(factor > 0))
+			return;
+		const TimingView shown = view();
+		const TraceRenderer::Zoom zoom = TraceRenderer::zoomTime(shown.from, shown.to - shown.from, time, factor, end);
+		setFollow(false);
+		setTimeWindow(zoom.width);
+		m_from = zoom.from;
+		scheduleRender();
+	}
+
+	QStringList ScopePanel::aliases() const
+	{
+		QStringList result;
+		for (const Lane& lane : m_lanes)
+			result.append(lane.alias);
+		return result;
 	}
 
 	void ScopePanel::setFollow(bool on)
@@ -573,9 +856,9 @@ namespace CircuitSimulator
 		for (const Lane& lane : m_lanes)
 		{
 			if (m_frame)
-				lanes.push_back(timingLane(*m_frame, lane.ref, lane.notation));
+				lanes.push_back(timingLane(*m_frame, lane.ref, lane.shownName()));
 			else
-				lanes.push_back({ lane.notation, {}, {} });
+				lanes.push_back({ lane.shownName(), {}, {}, {} });
 		}
 		return lanes;
 	}
@@ -630,6 +913,7 @@ namespace CircuitSimulator
 	void ScopePanel::lanesChanged()
 	{
 		storeSaved();
+		followSelection();	// a new lane of a selected wire's net (T-232)
 		updateTable();
 		m_hub.refresh();	// scope.clear and scope.export follow the lanes
 		scheduleRender();
@@ -663,7 +947,10 @@ namespace CircuitSimulator
 			return;
 		CS_UI_PROFILING_BLOCK("scope diagram", CS_COLOR_STAGE_1);
 		m_dirty = false;
-		m_renderer = std::make_unique<TraceRenderer>(timingLanes(), m_theme);
+		std::vector<TimingLane> lanes = timingLanes();
+		for (std::size_t k = 0; k < lanes.size() && k < m_lanes.size(); ++k)
+			lanes[k].highlighted = m_lanes[k].highlighted;	// the panel only, not the exports (T-232)
+		m_renderer = std::make_unique<TraceRenderer>(std::move(lanes), m_theme);
 		m_diagram->setMinimumHeight(m_renderer->preferredHeight());
 		const QSize size = m_diagram->size().expandedTo(QSize(1, 1));
 		TimingView shown = view();
@@ -685,12 +972,13 @@ namespace CircuitSimulator
 
 	void ScopePanel::updateTable()
 	{
+		m_updatingTable = true;
 		if (m_table->topLevelItemCount() != int(m_lanes.size()))
 		{
 			const int current = m_table->indexOfTopLevelItem(m_table->currentItem());
 			m_table->clear();
 			for (std::size_t k = 0; k < m_lanes.size(); ++k)
-				new QTreeWidgetItem(m_table);
+				(new QTreeWidgetItem(m_table))->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled | Qt::ItemIsEditable);
 			if (current >= 0 && current < m_table->topLevelItemCount())
 				m_table->setCurrentItem(m_table->topLevelItem(current));
 		}
@@ -698,10 +986,22 @@ namespace CircuitSimulator
 		for (std::size_t k = 0; k < m_lanes.size(); ++k)
 		{
 			QTreeWidgetItem* item = m_table->topLevelItem(int(k));
-			item->setText(0, m_lanes[k].notation);
+			item->setText(0, m_lanes[k].shownName());
+			item->setToolTip(0, m_lanes[k].notation);
+			// T-232: the lane of the selected wire's net.
+			QFont font = item->font(0);
+			font.setBold(m_lanes[k].highlighted);
+			QColor tint = m_table->palette().color(QPalette::Highlight);
+			tint.setAlpha(64);
+			for (int c = 0; c < 3; ++c)
+			{
+				item->setFont(c, font);
+				item->setBackground(c, m_lanes[k].highlighted ? QBrush(tint) : QBrush());
+			}
 			for (int c = 0; c < 2; ++c)
 				item->setText(c + 1, current && m_cursors[c] ? m_renderer->valueText(k, *m_cursors[c]) : QString());
 		}
+		m_updatingTable = false;
 	}
 
 	void ScopePanel::updateReadout()
@@ -711,7 +1011,7 @@ namespace CircuitSimulator
 			if (m_cursors[c])
 				parts.append(tr("%1: %2").arg(c + 1).arg(seconds(*m_cursors[c])));
 		if (const std::optional<double> distance = delta())
-			parts.append(tr("Δt = %1").arg(seconds(*distance)));
+			parts.append(TraceRenderer::deltaText(*distance));	// with 1/Δt (T-229)
 		m_readout->setText(parts.isEmpty() ? tr("Click: cursor 1, Shift+click: cursor 2") : parts.join(QStringLiteral("   ")));
 	}
 
@@ -753,6 +1053,7 @@ namespace CircuitSimulator
 			setCursor(0, std::nullopt);
 			setCursor(1, std::nullopt);
 		});
+		menu->addAction(m_showAll);
 		const int lane = m_layout.laneAt(position.y());
 		if (lane >= 0 && std::size_t(lane) < m_lanes.size())
 		{
@@ -766,6 +1067,12 @@ namespace CircuitSimulator
 
 	bool ScopePanel::eventFilter(QObject* watched, QEvent* event)
 	{
+		if (watched == m_table && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_F2)
+		{
+			if (QTreeWidgetItem* item = m_table->currentItem())
+				m_table->editItem(item, 0);	// the alias (T-229)
+			return true;
+		}
 		if (watched == m_table && event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Delete)
 		{
 			const int row = m_table->indexOfTopLevelItem(m_table->currentItem());
@@ -799,6 +1106,12 @@ namespace CircuitSimulator
 	void ScopePanel::makeSignalSource(QWidget* source, ProjectSession& session, const QString& notation)
 	{
 		if (!source || notation.isEmpty())
+			return;
+		// T-231: only a signal the Scope can show.
+		const CommandContext& context = session.context();
+		const QUuid root = rootOf(context);
+		const SignalLookup lookup = signalFromText(context.project, root, notation);
+		if (!lookup.ok() || !scopeable(context.project, root, lookup.ref))
 			return;
 		new SignalSource(source, session, notation);
 		source->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -916,6 +1229,19 @@ namespace CircuitSimulator
 
 	void ScopeDiagram::wheelEvent(QWheelEvent* event)
 	{
+		// Ctrl+wheel zooms around the time under the mouse; up is narrower (T-229).
+		if (event->modifiers().testFlag(Qt::ControlModifier))
+		{
+			const double notches = event->angleDelta().y() / 120.0;
+			if (notches != 0.0 && m_panel.renderer())
+			{
+				const TraceRenderer::Layout& layout = m_panel.layout();
+				const double time = std::clamp(layout.timeAt(event->position().x()), layout.from, layout.to);
+				m_panel.zoomAt(time, std::pow(ScopePanel::kZoomStep, -notches));
+			}
+			event->accept();
+			return;
+		}
 		if (m_panel.timeWindow() <= 0)
 		{
 			QWidget::wheelEvent(event);

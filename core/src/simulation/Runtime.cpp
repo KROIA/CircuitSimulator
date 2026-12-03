@@ -1126,6 +1126,19 @@ namespace CircuitSimulator
 			const std::optional<double> measured = measurement(*this, ref);
 			return measured ? std::optional<SignalValue>(SignalValue(*measured)) : std::nullopt;
 		}
+		if (ref.kind == SignalRef::Kind::Net)
+		{
+			// T-232: a logic net's value, else the potential of the electrical net.
+			const int node = model->elementNode(ref.path, ref.instance);
+			if (node < 0)
+				return std::nullopt;
+			if (const int net = model->logicNet(node); net >= 0)
+				return std::size_t(net) < logicValues.size() ? std::optional<SignalValue>(Logic::toSignal(logicValues[std::size_t(net)])) : std::nullopt;
+			NetworkSolver::Value potential;
+			if (electrical && std::size_t(node) < electrical->nodes.size())
+				potential = electrical->nodes[std::size_t(node)];
+			return SignalValue(reading(potential));
+		}
 		if (ref.kind == SignalRef::Kind::Potential || ref.kind == SignalRef::Kind::Current)
 		{
 			InstancePath path = ref.path;
@@ -1183,7 +1196,11 @@ namespace CircuitSimulator
 
 	int Frame::logicNet(const SignalRef& ref) const
 	{
-		if (!model || ref.kind != SignalRef::Kind::Potential || model->logicNets.empty())
+		if (!model || model->logicNets.empty())
+			return -1;
+		if (ref.kind == SignalRef::Kind::Net)
+			return model->logicNet(model->elementNode(ref.path, ref.instance));	// T-232
+		if (ref.kind != SignalRef::Kind::Potential)
 			return -1;
 		InstancePath path = ref.path;
 		path.push_back(ref.instance);
@@ -1374,6 +1391,8 @@ namespace CircuitSimulator
 	bool Simulation::addTrace(const SignalRef& ref)
 	{
 		SimulationState& s = *m_state;
+		if (ref.kind == SignalRef::Kind::Net)
+			return s.frame->logicNet(ref) >= 0;	// a logic net is recorded anyway (T-232); an electrical one is not recorded
 		if (!ref.sampled())
 			return s.model->signal(ref) >= 0;
 		if (ref.kind == SignalRef::Kind::Potential && s.frame->logicNet(ref) >= 0)
