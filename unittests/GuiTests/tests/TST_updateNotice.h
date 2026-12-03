@@ -174,8 +174,12 @@ namespace UpdateNoticeTestHelpers
 
 	// T-241: a click on the button opens its menu (nothing more); its entry "update.install" takes the update. False
 	// when the menu does not open or the entry is disabled.
+	// The progress dialog of a round before closes with WA_DeleteOnClose; its deferred delete, processed by the click's
+	// event processing right after the menu shows, closes the open popup (the menu). So it must be gone first.
 	inline bool clickInstall(UpdateNotice& updates, QToolButton* button)
 	{
+		if (!UnitTest::Gui::waitFor([]() { return UnitTest::Gui::findWidget(QStringLiteral("dialog.updateDownload")) == nullptr; }, 5000))
+			return false;
 		if (!button || !UnitTest::Gui::click(button))
 			return false;
 		QMenu* menu = updates.menu();
